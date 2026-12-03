@@ -1,24 +1,38 @@
 @import "tailwindcss";
 
+/* ---------- Theme tokens ---------- */
+
 :root {
-  --background: #fafaf9;
-  --surface: #ffffff;
-  --foreground: #1c1917;
-  --muted: #57534e;
-  --line: #e7e5e4;
-  --accent: #0f766e;
-  --accent-contrast: #ffffff;
+  --background: #f7f1e3;
+  --surface: #fffaf0;
+  --foreground: #1d1b26;
+  --muted: #5b5870;
+  --line: #1d1b26;
+  --ink: #0c7a5c; /* accent for text */
+  --gold: #ffc93c; /* accent for fills */
+  --on-gold: #1d1b26;
+  --pink: #e5466f;
+  --shadow: #1d1b26;
+  --backdrop: #ffe9a8;
+  --grid: rgb(29 27 38 / 0.05);
+  --px-outline: #1d1b26;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0c0a09;
-    --surface: #161412;
-    --foreground: #f5f5f4;
-    --muted: #a8a29e;
-    --line: #292524;
-    --accent: #2dd4bf;
-    --accent-contrast: #042f2e;
+    --background: #12111a;
+    --surface: #1b1927;
+    --foreground: #f2eee3;
+    --muted: #a6a2bb;
+    --line: #3d3955;
+    --ink: #5ee0b0;
+    --gold: #ffcc4d;
+    --on-gold: #1d1b26;
+    --pink: #ff6b8b;
+    --shadow: #05040a;
+    --backdrop: #2a2640;
+    --grid: rgb(255 255 255 / 0.035);
+    --px-outline: #05040a;
   }
 }
 
@@ -28,10 +42,15 @@
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-line: var(--line);
-  --color-accent: var(--accent);
-  --color-accent-contrast: var(--accent-contrast);
+  --color-ink: var(--ink);
+  --color-gold: var(--gold);
+  --color-on-gold: var(--on-gold);
+  --color-pink: var(--pink);
+  --color-backdrop: var(--backdrop);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-pixel: var(--font-press-start);
+  --font-pixel-ui: var(--font-silkscreen);
 }
 
 html {
@@ -39,11 +58,244 @@ html {
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
+  /* Faint pixel grid */
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
   color: var(--foreground);
 }
 
 ::selection {
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: var(--gold);
+  color: var(--on-gold);
+}
+
+svg[shape-rendering="crispEdges"] {
+  image-rendering: pixelated;
+}
+
+/* ---------- Pixel building blocks ---------- */
+
+.pixel-box {
+  border: 2px solid var(--line);
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+
+/* Buttons lift on hover and press down on click */
+.pixel-btn {
+  border: 2px solid var(--line);
+  box-shadow: 4px 4px 0 var(--shadow);
+  transition:
+    transform 120ms steps(2),
+    box-shadow 120ms steps(2),
+    background-color 120ms steps(2),
+    color 120ms steps(2);
+}
+.pixel-btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--shadow);
+}
+.pixel-btn:active {
+  transform: translate(4px, 4px);
+  box-shadow: 0 0 0 var(--shadow);
+}
+
+/* Cards float up and get an accent shadow on hover */
+.pixel-card {
+  border: 2px solid var(--line);
+  box-shadow: 4px 4px 0 var(--shadow);
+  transition:
+    transform 160ms steps(3),
+    box-shadow 160ms steps(3),
+    border-color 160ms steps(3);
+}
+.pixel-card:hover {
+  transform: translate(-4px, -4px);
+  border-color: var(--ink);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+
+.pixel-tag {
+  border: 2px solid var(--line);
+  transition:
+    background-color 100ms steps(2),
+    color 100ms steps(2),
+    border-color 100ms steps(2);
+}
+.pixel-tag:hover,
+.pixel-card:hover .pixel-tag {
+  border-color: var(--ink);
+}
+.pixel-tag:hover {
+  background-color: var(--gold);
+  border-color: var(--line);
+  color: var(--on-gold);
+}
+
+/* Dashed pixel rule used next to section titles */
+.pixel-dash {
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--line) 0 4px,
+    transparent 4px 8px
+  );
+}
+
+/* Retro menu cursor on nav links */
+.nav-link {
+  position: relative;
+}
+.nav-link::before {
+  content: ">";
+  position: absolute;
+  left: -0.9em;
+  color: var(--ink);
+  opacity: 0;
+  transition: opacity 80ms steps(1);
+}
+.nav-link:hover::before,
+.nav-link:focus-visible::before {
+  opacity: 1;
+  animation: nudge 600ms steps(2) infinite;
+}
+
+/* Pixel grass strip */
+.pixel-ground {
+  height: 16px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4' shape-rendering='crispEdges'%3E%3Crect width='8' height='4' fill='%238b5a3c'/%3E%3Crect width='8' height='2' fill='%2341b06e'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%2341b06e'/%3E%3Crect x='5' y='2' width='2' height='1' fill='%2341b06e'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%236e4630'/%3E%3Crect x='2' width='1' height='1' fill='%236fd394'/%3E%3Crect x='6' width='1' height='1' fill='%236fd394'/%3E%3C/svg%3E");
+  background-size: 32px 16px;
+  image-rendering: pixelated;
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes jump {
+  0% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(-18px);
+  }
+  65% {
+    transform: translateY(0);
+  }
+  80% {
+    transform: translateY(-6px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes nudge {
+  50% {
+    transform: translateX(-3px);
+  }
+}
+
+.twinkle {
+  animation: twinkle 2.4s steps(3) infinite;
+  animation-delay: var(--d, 0ms);
+}
+
+.sprite {
+  animation: bob 1.4s steps(2) infinite;
+}
+.sprite-frame:hover .sprite {
+  animation: jump 600ms steps(8) 1;
+}
+
+.blink {
+  animation: blink 1s steps(1) infinite;
+}
+
+/* Hero entrance on page load (pure CSS, no JS needed) */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.intro {
+  animation: fade-up 560ms steps(6, end) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* Scroll reveal: chunky stepped fade. Elements are only hidden once
+   RevealOnScroll has added .reveal-ready, so content shows without JS. */
+[data-reveal] {
+  transition:
+    opacity 560ms steps(6, end),
+    transform 560ms steps(6, end);
+  transition-delay: var(--d, 0ms);
+}
+
+.reveal-ready [data-reveal]:not([data-shown]) {
+  opacity: 0;
+  transform: translateY(24px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  [data-reveal],
+  .reveal-ready [data-reveal]:not([data-shown]) {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .intro,
+  .twinkle,
+  .sprite,
+  .sprite-frame:hover .sprite,
+  .blink,
+  .nav-link:hover::before {
+    animation: none;
+  }
+  .twinkle {
+    opacity: 0.6;
+  }
+  .pixel-btn,
+  .pixel-card,
+  .pixel-tag {
+    transition: none;
+  }
+  .pixel-btn:hover,
+  .pixel-card:hover {
+    transform: none;
+  }
 }

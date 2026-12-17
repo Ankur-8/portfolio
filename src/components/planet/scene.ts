@@ -35,6 +35,14 @@ export class PlanetScene {
   private readonly sky: Sky;
   private readonly reducedMotion: boolean;
   private frame = 0;
+  private labels: (HTMLElement | null)[] = [];
+  private readonly raycaster = new THREE.Raycaster();
+  private pointerDown: { x: number; y: number } | null = null;
+  private readonly tmp = new THREE.Vector3();
+  private readonly toCamera = new THREE.Vector3();
+
+  /** Called when someone clicks a station's building. */
+  onSelect?: (index: number) => void;
 
   constructor(canvas: HTMLCanvasElement, { reducedMotion }: SceneOptions) {
     this.reducedMotion = reducedMotion;
@@ -90,6 +98,70 @@ export class PlanetScene {
     this.scene.add(this.stars);
 
     this.timer.connect(document);
+
+    canvas.addEventListener("pointerdown", this.handlePointerDown);
+    canvas.addEventListener("pointerup", this.handlePointerUp);
+    canvas.addEventListener("pointermove", this.handlePointerMove);
+  }
+
+  /** HTML elements to pin above each station, in station order. */
+  setLabels(labels: (HTMLElement | null)[]) {
+    this.labels = labels;
+  }
+
+  private stopUnder(e: PointerEvent): number | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hit = this.raycaster.intersectObjects(
+      this.stops.map((s) => s.group),
+      true,
+    )[0];
+    let obj: THREE.Object3D | null = hit?.object ?? null;
+    while (obj && obj.userData.stop === undefined) obj = obj.parent;
+    return obj ? (obj.userData.stop as number) : null;
+  }
+
+  private handlePointerDown = (e: PointerEvent) => {
+    this.pointerDown = { x: e.clientX, y: e.clientY };
+  };
+
+  private handlePointerUp = (e: PointerEvent) => {
+    const start = this.pointerDown;
+    this.pointerDown = null;
+    // Only a tap counts, not the end of a drag.
+    if (!start || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) return;
+    const index = this.stopUnder(e);
+    if (index !== null) this.onSelect?.(index);
+  };
+
+  private handlePointerMove = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse" || this.pointerDown) return;
+    this.renderer.domElement.style.cursor =
+      this.stopUnder(e) === null ? "" : "pointer";
+  };
+
+  private updateLabels() {
+    const canvas = this.renderer.domElement;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    for (const stop of this.stops) {
+      const el = this.labels[stop.index];
+      if (!el) continue;
+      // Fade labels out as their station turns away round the planet.
+      this.toCamera.copy(this.camera.position).sub(stop.anchor).normalize();
+      const facing = this.tmp.copy(stop.anchor).normalize().dot(this.toCamera);
+      const alpha = THREE.MathUtils.smoothstep(facing, 0.05, 0.3);
+      this.tmp.copy(stop.anchor).project(this.camera);
+      const x = (this.tmp.x * 0.5 + 0.5) * w;
+      const y = (-this.tmp.y * 0.5 + 0.5) * h;
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+      el.style.opacity = alpha.toFixed(2);
+      el.style.visibility = alpha > 0.02 ? "visible" : "hidden";
+    }
   }
 
   private addLights() {
@@ -141,10 +213,15 @@ export class PlanetScene {
     this.train.update(dt, speed);
     this.controls.update(dt);
     this.renderer.render(this.scene, this.camera);
+    this.updateLabels();
   }
 
   dispose() {
     cancelAnimationFrame(this.frame);
+    const canvas = this.renderer.domElement;
+    canvas.removeEventListener("pointerdown", this.handlePointerDown);
+    canvas.removeEventListener("pointerup", this.handlePointerUp);
+    canvas.removeEventListener("pointermove", this.handlePointerMove);
     this.timer.dispose();
     this.controls.dispose();
     this.scene.traverse((obj) => {

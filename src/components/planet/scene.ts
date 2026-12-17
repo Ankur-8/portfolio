@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createAtmosphere, createStars } from "./sky";
 import { createTerrain } from "./terrain";
+import { Railway } from "./track";
+import { Train } from "./train";
 
 export type SceneOptions = {
   reducedMotion: boolean;
@@ -20,6 +22,9 @@ export class PlanetScene {
   readonly controls: OrbitControls;
   /** Everything that sits on the planet and turns with it. */
   readonly world = new THREE.Group();
+
+  readonly railway = new Railway();
+  readonly train: Train;
 
   private readonly timer = new THREE.Timer();
   private readonly stars: THREE.Points;
@@ -54,8 +59,11 @@ export class PlanetScene {
 
     this.addLights();
 
-    const terrain = createTerrain();
+    const terrain = createTerrain({ flatten: this.railway.flattenAt });
     this.world.add(terrain.mesh);
+    this.world.add(this.railway.buildMesh());
+    this.train = new Train(this.railway);
+    this.world.add(this.train.group);
     this.scene.add(this.world);
 
     this.scene.add(createAtmosphere(SUN_DIR));
@@ -105,6 +113,10 @@ export class PlanetScene {
 
   private tick(dt: number) {
     if (!this.reducedMotion) this.stars.rotation.y += dt * 0.004;
+    // Idle: the train potters round the loop on its own.
+    const speed = this.reducedMotion ? 0 : 0.012;
+    this.train.u = (this.train.u + dt * speed) % 1;
+    this.train.update(dt, speed);
     this.controls.update(dt);
     this.renderer.render(this.scene, this.camera);
   }

@@ -14,6 +14,10 @@ export default function PlanetCanvas({ className = "" }: { className?: string })
       "(prefers-reduced-motion: reduce)",
     ).matches;
     const planet = new PlanetScene(canvas, { reducedMotion });
+    if (process.env.NODE_ENV === "development") {
+      // Handy for poking at the scene from the browser console.
+      (window as unknown as { __planet?: PlanetScene }).__planet = planet;
+    }
 
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;

@@ -3,7 +3,7 @@ import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { createNoise3D, fbm, mulberry32 } from "./noise";
 
 export const PLANET_RADIUS = 10;
-const LAND_AMP = 1.35;
+export const LAND_AMP = 1.35;
 const WATER_AMP = 0.25;
 /** Height (in noise units) the land is pressed to under the railway. */
 export const TRACK_BED = 0.09;

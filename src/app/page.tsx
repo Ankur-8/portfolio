@@ -5,6 +5,7 @@ import {
   projects,
   skills,
 } from "@/data/profile";
+import Planet from "@/components/planet/Planet";
 
 const nav = [
   { href: "#about", label: "About" },
@@ -63,6 +64,9 @@ function ExternalLink({
 export default function Home() {
   return (
     <>
+      <div className="fixed inset-0 -z-10">
+        <Planet />
+      </div>
       <header className="sticky top-0 z-10 border-b border-line bg-background/80 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4 sm:px-6">
           <a href="#top" className="font-mono text-sm font-semibold">

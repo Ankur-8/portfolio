@@ -207,7 +207,7 @@ export class Train {
       const p = this.puffs[i];
       p.life = Math.max(0, p.life - dt * 0.55);
       p.pos.addScaledVector(p.vel, dt);
-      const size = p.life > 0 ? (1 - p.life) * 1.6 + 0.5 : 0;
+      const size = p.life > 0 ? (1 - p.life) * 0.9 + 0.4 : 0;
       s.setScalar(size * Math.min(1, p.life * 3));
       this.m.compose(p.pos, q, s);
       this.smoke.setMatrixAt(i, this.m);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { PlanetScene } from "./scene";
 
 type Props = {
@@ -8,16 +8,27 @@ type Props = {
   /** Receives the scene once it has drawn its first frame. */
   onReady?: (planet: PlanetScene | null) => void;
   onSelect?: (index: number) => void;
+  onArrive?: (index: number) => void;
+  /** Elements to pin above each station, in station order. */
+  labelsRef?: RefObject<(HTMLElement | null)[]>;
 };
 
-export default function PlanetCanvas({ className = "", onReady, onSelect }: Props) {
+export default function PlanetCanvas({
+  className = "",
+  onReady,
+  onSelect,
+  onArrive,
+  labelsRef,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Keep the latest callbacks without rebuilding the scene when they change.
   const onReadyRef = useRef(onReady);
   const onSelectRef = useRef(onSelect);
+  const onArriveRef = useRef(onArrive);
   useEffect(() => {
     onReadyRef.current = onReady;
     onSelectRef.current = onSelect;
+    onArriveRef.current = onArrive;
   });
 
   useEffect(() => {
@@ -29,6 +40,8 @@ export default function PlanetCanvas({ className = "", onReady, onSelect }: Prop
     ).matches;
     const planet = new PlanetScene(canvas, { reducedMotion });
     planet.onSelect = (i) => onSelectRef.current?.(i);
+    planet.onArrive = (i) => onArriveRef.current?.(i);
+    if (labelsRef) planet.setLabels(labelsRef.current);
     if (process.env.NODE_ENV === "development") {
       // Handy for poking at the scene from the browser console.
       (window as unknown as { __planet?: PlanetScene }).__planet = planet;
@@ -54,6 +67,8 @@ export default function PlanetCanvas({ className = "", onReady, onSelect }: Prop
       onReadyRef.current?.(null);
       planet.dispose();
     };
+    // The scene is built once; the labels array is filled in place.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

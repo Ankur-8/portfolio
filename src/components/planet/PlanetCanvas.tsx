@@ -9,6 +9,8 @@ type Props = {
   onReady?: (planet: PlanetScene | null) => void;
   onSelect?: (index: number) => void;
   onArrive?: (index: number) => void;
+  /** Called if the browser can't draw the scene (no WebGL, for example). */
+  onError?: () => void;
   /** Elements to pin above each station, in station order. */
   labelsRef?: RefObject<(HTMLElement | null)[]>;
 };
@@ -18,6 +20,7 @@ export default function PlanetCanvas({
   onReady,
   onSelect,
   onArrive,
+  onError,
   labelsRef,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -25,7 +28,9 @@ export default function PlanetCanvas({
   const onReadyRef = useRef(onReady);
   const onSelectRef = useRef(onSelect);
   const onArriveRef = useRef(onArrive);
+  const onErrorRef = useRef(onError);
   useEffect(() => {
+    onErrorRef.current = onError;
     onReadyRef.current = onReady;
     onSelectRef.current = onSelect;
     onArriveRef.current = onArrive;
@@ -38,7 +43,14 @@ export default function PlanetCanvas({
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    const planet = new PlanetScene(canvas, { reducedMotion });
+    let planet: PlanetScene;
+    try {
+      planet = new PlanetScene(canvas, { reducedMotion });
+    } catch (error) {
+      console.warn("Could not start the 3D scene", error);
+      onErrorRef.current?.();
+      return;
+    }
     planet.onSelect = (i) => onSelectRef.current?.(i);
     planet.onArrive = (i) => onArriveRef.current?.(i);
     if (labelsRef) planet.setLabels(labelsRef.current);

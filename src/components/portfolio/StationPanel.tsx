@@ -71,7 +71,7 @@ function Links() {
   );
 }
 
-function Body({ station }: { station: Station }) {
+function Body({ station, onExpress }: { station: Station; onExpress: () => void }) {
   const section = station.section;
   switch (section.type) {
     case "home":
@@ -83,6 +83,12 @@ function Body({ station }: { station: Station }) {
             Use the board, the stops along the bottom, the arrow keys or tap a
             building to travel.
           </p>
+          <button
+            onClick={onExpress}
+            className="mt-4 rounded-full border border-line px-4 py-2 text-sm transition-colors hover:border-accent hover:text-accent"
+          >
+            Express: 30-second version
+          </button>
           <Links />
         </>
       );
@@ -177,12 +183,14 @@ export default function StationPanel({
   next,
   onContinue,
   onClose,
+  onExpress,
 }: {
   station: Station;
   platform: number;
   next: Station | null;
   onContinue: () => void;
   onClose: () => void;
+  onExpress: () => void;
 }) {
   return (
     <aside
@@ -201,7 +209,7 @@ export default function StationPanel({
         </span>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-3 sm:px-6">
-        <Body station={station} />
+        <Body station={station} onExpress={onExpress} />
       </div>
       <footer className="flex gap-2 border-t border-line p-3 sm:p-4">
         {next ? (

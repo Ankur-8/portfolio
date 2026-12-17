@@ -7,6 +7,7 @@ import Planet from "@/components/planet/Planet";
 import type { PlanetScene } from "@/components/planet/scene";
 import { ArrowRight, Github, Linkedin, Mail } from "@/components/icons";
 import DepartureBoard from "./DepartureBoard";
+import Express from "./Express";
 import Dock from "./Dock";
 import Loader from "./Loader";
 import StationPanel from "./StationPanel";
@@ -29,6 +30,9 @@ export default function Portfolio() {
   const [target, setTarget] = useState(0);
   /** The stop the train is standing at, or null while it moves. */
   const [arrived, setArrived] = useState<number | null>(null);
+  const [express, setExpress] = useState(false);
+  /** True when the browser can't draw the planet. */
+  const [failed, setFailed] = useState(false);
   const [visited, setVisited] = useState<Set<number>>(() => new Set());
   const labelRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -119,7 +123,7 @@ export default function Portfolio() {
   }, [planet]);
 
   useEffect(() => {
-    if (mode !== "ride") return;
+    if (mode !== "ride" || express) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return;
       if (e.key === "ArrowRight") go(wrap(target + 1));
@@ -128,7 +132,7 @@ export default function Portfolio() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, target, go, close]);
+  }, [mode, express, target, go, close]);
 
   const atStop = arrived !== null ? stations[arrived] : null;
 
@@ -139,6 +143,7 @@ export default function Portfolio() {
           onReady={setPlanet}
           onSelect={select}
           onArrive={arrive}
+          onError={() => setFailed(true)}
           labelsRef={labelRefs}
         />
       </div>
@@ -165,7 +170,9 @@ export default function Portfolio() {
 
       <TopBar hideOnMobile={mode === "ride"} />
 
-      {mode === "intro" && <Hero onRide={() => ride(0)} />}
+      {mode === "intro" && (
+        <Hero onRide={() => ride(0)} onExpress={() => setExpress(true)} />
+      )}
 
       {mode === "ride" && (
         <>
@@ -189,6 +196,7 @@ export default function Portfolio() {
                 next={arrived! + 1 < stations.length ? stations[arrived! + 1] : null}
                 onContinue={() => go(wrap(arrived! + 1))}
                 onClose={close}
+                onExpress={() => setExpress(true)}
               />
             </div>
           )}
@@ -199,7 +207,21 @@ export default function Portfolio() {
         </>
       )}
 
-      <Loader done={planet !== null} />
+      {(express || failed) && (
+        <Express
+          onClose={failed ? undefined : () => setExpress(false)}
+          onRide={
+            failed || mode === "ride"
+              ? undefined
+              : () => {
+                  setExpress(false);
+                  ride(0);
+                }
+          }
+        />
+      )}
+
+      <Loader done={planet !== null || failed} />
     </div>
   );
 }
@@ -246,7 +268,7 @@ function Monogram() {
   );
 }
 
-function Hero({ onRide }: { onRide: () => void }) {
+function Hero({ onRide, onExpress }: { onRide: () => void; onExpress: () => void }) {
   return (
     <main className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4">
       <section
@@ -291,6 +313,12 @@ function Hero({ onRide }: { onRide: () => void }) {
             >
               Ride the train
               <ArrowRight size={18} className="transition-transform group-hover:translate-x-0.5" />
+            </button>
+            <button
+              onClick={onExpress}
+              className="rounded-full border border-line px-6 py-3 text-sm font-medium text-foreground/90 transition-colors hover:border-accent hover:text-accent"
+            >
+              Express: 30-second version
             </button>
           </div>
         </div>

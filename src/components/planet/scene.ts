@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { stations } from "@/data/stations";
+import { createTrees, Sky } from "./scenery";
 import { createAtmosphere, createStars } from "./sky";
+import { buildStops, layoutStops, stationFlatten, type Stop } from "./stops";
 import { createTerrain } from "./terrain";
 import { Railway } from "./track";
 import { Train } from "./train";
@@ -25,9 +28,11 @@ export class PlanetScene {
 
   readonly railway = new Railway();
   readonly train: Train;
+  readonly stops: Stop[];
 
   private readonly timer = new THREE.Timer();
   private readonly stars: THREE.Points;
+  private readonly sky: Sky;
   private readonly reducedMotion: boolean;
   private frame = 0;
 
@@ -59,10 +64,24 @@ export class PlanetScene {
 
     this.addLights();
 
-    const terrain = createTerrain({ flatten: this.railway.flattenAt });
+    const layout = layoutStops(this.railway, stations.length);
+    const nearStation = stationFlatten(layout.map((l) => l.padDir));
+    const flatten = (dir: THREE.Vector3) =>
+      Math.max(this.railway.flattenAt(dir), nearStation(dir));
+
+    const terrain = createTerrain({ flatten });
     this.world.add(terrain.mesh);
     this.world.add(this.railway.buildMesh());
+
+    this.stops = buildStops(this.railway, stations, layout);
+    for (const stop of this.stops) this.world.add(stop.group);
+
+    this.world.add(createTrees(terrain, (dir) => flatten(dir) > 0.01));
+    this.sky = new Sky();
+    this.world.add(this.sky.group);
+
     this.train = new Train(this.railway);
+    this.train.u = this.stops[0].u;
     this.world.add(this.train.group);
     this.scene.add(this.world);
 
@@ -112,7 +131,10 @@ export class PlanetScene {
   }
 
   private tick(dt: number) {
-    if (!this.reducedMotion) this.stars.rotation.y += dt * 0.004;
+    if (!this.reducedMotion) {
+      this.stars.rotation.y += dt * 0.004;
+      this.sky.update(dt);
+    }
     // Idle: the train potters round the loop on its own.
     const speed = this.reducedMotion ? 0 : 0.012;
     this.train.u = (this.train.u + dt * speed) % 1;

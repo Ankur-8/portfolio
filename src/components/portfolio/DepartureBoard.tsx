@@ -29,11 +29,11 @@ function FlapRow({ text }: { text: string }) {
   }, [target]);
 
   return (
-    <span className="flex gap-[3px]" aria-hidden="true">
+    <span className="flex gap-[2px] sm:gap-[3px]" aria-hidden="true">
       {Array.from(shown, (ch, i) => (
         <span
           key={i}
-          className="relative flex h-6 w-[15px] items-center justify-center overflow-hidden rounded-[3px] bg-[#120c1c] font-mono text-[13px] font-semibold text-accent-soft shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)] after:absolute after:inset-x-0 after:top-1/2 after:h-px after:bg-black/60 sm:h-7 sm:w-[18px] sm:text-[15px]"
+          className="relative flex h-5 w-[12px] items-center justify-center overflow-hidden rounded-[2px] bg-[#120c1c] font-mono text-[11px] font-semibold text-accent-soft shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)] after:absolute after:inset-x-0 after:top-1/2 after:h-px after:bg-black/60 sm:h-7 sm:w-[18px] sm:rounded-[3px] sm:text-[15px]"
         >
           {ch}
         </span>
@@ -54,24 +54,24 @@ export default function DepartureBoard({
   onNext: () => void;
 }) {
   return (
-    <div className="glass pointer-events-auto flex items-center gap-2 rounded-2xl px-2 py-2 sm:gap-3 sm:px-3">
+    <div className="glass pointer-events-auto flex max-w-full items-center gap-1.5 rounded-2xl px-1.5 py-1.5 sm:gap-3 sm:px-3 sm:py-2">
       <button
         onClick={onPrev}
         aria-label="Previous stop"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/5 transition-colors hover:bg-white/15 hover:text-accent"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/5 sm:h-9 sm:w-9 transition-colors hover:bg-white/15 hover:text-accent"
       >
         <ChevronLeft />
       </button>
       <div className="flex flex-col gap-1.5" aria-live="polite">
         <p className="flex items-center gap-2">
-          <span className="w-8 font-mono text-[9px] uppercase tracking-[0.2em] text-muted">
+          <span className="w-7 font-mono text-[8px] sm:w-8 sm:text-[9px] uppercase tracking-[0.2em] text-muted">
             Now
           </span>
           <FlapRow text={now} />
           <span className="sr-only">Now: {now}</span>
         </p>
         <p className="flex items-center gap-2">
-          <span className="w-8 font-mono text-[9px] uppercase tracking-[0.2em] text-muted">
+          <span className="w-7 font-mono text-[8px] sm:w-8 sm:text-[9px] uppercase tracking-[0.2em] text-muted">
             Next
           </span>
           <FlapRow text={next} />
@@ -81,7 +81,7 @@ export default function DepartureBoard({
       <button
         onClick={onNext}
         aria-label="Next stop"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/5 transition-colors hover:bg-white/15 hover:text-accent"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/5 sm:h-9 sm:w-9 transition-colors hover:bg-white/15 hover:text-accent"
       >
         <ChevronRight />
       </button>

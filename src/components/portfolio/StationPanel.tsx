@@ -215,9 +215,13 @@ export default function StationPanel({
         {next ? (
           <button
             onClick={onContinue}
-            className="group flex flex-1 items-center justify-center gap-2 rounded-full bg-accent-soft px-4 py-2.5 text-sm font-semibold text-accent-contrast transition hover:opacity-90"
+            className="group flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-accent-soft px-4 py-2.5 text-sm font-semibold text-accent-contrast transition hover:opacity-90"
           >
-            <span className="truncate">Continue journey to {next.name}</span>
+            <span className="truncate">
+              <span className="hidden sm:inline">Continue journey to </span>
+              <span className="sm:hidden">Next: </span>
+              {next.name}
+            </span>
             <ArrowRight size={16} className="shrink-0 transition-transform group-hover:translate-x-0.5" />
           </button>
         ) : (
@@ -230,7 +234,7 @@ export default function StationPanel({
         )}
         <button
           onClick={onClose}
-          className="rounded-full border border-line px-4 py-2.5 text-sm transition-colors hover:border-accent hover:text-accent"
+          className="shrink-0 rounded-full border border-line px-4 py-2.5 text-sm transition-colors hover:border-accent hover:text-accent"
         >
           Close
         </button>

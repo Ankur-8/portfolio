@@ -270,7 +270,7 @@ function Monogram() {
 
 function Hero({ onRide, onExpress }: { onRide: () => void; onExpress: () => void }) {
   return (
-    <main className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4">
+    <main className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center p-3 pb-4 sm:items-center sm:p-4">
       <section
         aria-labelledby="hero-name"
         className="glass pointer-events-auto grid w-full max-w-4xl animate-[panel-in_0.6s_ease-out] gap-6 rounded-[28px] p-4 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:gap-10 sm:p-5"

@@ -122,6 +122,14 @@ export class PlanetScene {
     this.train = new Train(this.railway);
     this.train.u = this.stops[0].u;
     this.world.add(this.train.group);
+
+    // Open on the side of the planet with Home Station, seen from a little above.
+    this.camera.position
+      .copy(this.stops[0].anchor)
+      .normalize()
+      .add(new THREE.Vector3(0, 0.35, 0))
+      .normalize()
+      .multiplyScalar(ORBIT_DISTANCE);
     this.scene.add(this.world);
 
     this.scene.add(createAtmosphere(SUN_DIR));

@@ -143,10 +143,10 @@ export class Sky {
     });
     for (let a = 0; a < 18; a++) {
       const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), rockMat);
-      const size = 0.35 + rand() * 0.9;
+      const size = 0.25 + rand() * 0.55;
       rock.scale.set(size * (0.8 + rand() * 0.5), size, size * (0.8 + rand() * 0.5));
       const dir = randomDir(rand);
-      rock.position.copy(dir).multiplyScalar(19 + rand() * 12);
+      rock.position.copy(dir).multiplyScalar(18 + rand() * 14);
       rock.rotation.set(rand() * 6, rand() * 6, rand() * 6);
       this.group.add(rock);
       this.drifters.push({

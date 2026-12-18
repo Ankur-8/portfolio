@@ -53,6 +53,37 @@ function pineShape() {
   return shapeFrom([...right, ...left]);
 }
 
+/** A tall, narrow red cedar with drooping branches. */
+function cedarShape() {
+  const right: [number, number][] = [
+    [0.2, 0.14],
+    [0.11, 0.4],
+    [0.19, 0.38],
+    [0.09, 0.68],
+    [0.15, 0.66],
+    [0.06, 0.96],
+    [0.1, 0.94],
+    [0, 1.36],
+  ];
+  const left = right
+    .slice(0, -1)
+    .reverse()
+    .map(([x, y]): [number, number] => [-x, y]);
+  return shapeFrom([...right, ...left]);
+}
+
+/** A wide cherry crown with a scalloped edge of blossom. */
+function blossomShape() {
+  const points: [number, number][] = [];
+  const puffs = 8;
+  for (let i = 0; i < puffs * 4; i++) {
+    const a = (i / (puffs * 4)) * Math.PI * 2;
+    const r = 1 + 0.12 * Math.abs(Math.sin((a * puffs) / 2));
+    points.push([Math.cos(a) * 0.36 * r, 0.56 + Math.sin(a) * 0.25 * r]);
+  }
+  return shapeFrom(points);
+}
+
 /** A round lollipop tree top. */
 function roundShape() {
   const points: [number, number][] = [];
@@ -63,30 +94,44 @@ function roundShape() {
   return shapeFrom(points);
 }
 
-/** Card cut-out trees on dry land, kept clear of the road and stops. */
+type Spot = { dir: THREE.Vector3; shape: "fir" | "cedar" | "round" | "cherry" };
+
+const tones = (...colors: string[]) => colors.map((c) => new THREE.Color(c));
+const EVERGREENS = tones("#558560", "#5f9064", "#4d7b58", "#6d9865", "#588a6b", "#7ea267");
+const LEAF_COLORS: Record<Spot["shape"], THREE.Color[]> = {
+  fir: EVERGREENS,
+  cedar: EVERGREENS,
+  // Mostly green, with the odd maple turned red or gold.
+  round: tones("#7fa862", "#8fb36c", "#6f9a55", "#a3bd73", "#8fb36c", "#7fa862", "#c9583f", "#d1a04e"),
+  cherry: tones("#f3bccb", "#efa9bd", "#f8d3dc", "#f3bccb"),
+};
+
+/**
+ * Card cut-out trees: evergreen forest up the mountains and scattered over the
+ * lowland, kept clear of the road and stops, and cherries where asked for.
+ */
 export function createTrees(
   terrain: Terrain,
   keepClear: (dir: THREE.Vector3) => boolean,
+  cherries: THREE.Vector3[],
   seed = 21,
 ): THREE.Group {
   const rand = mulberry32(seed);
-  const spots: { dir: THREE.Vector3; pine: boolean }[] = [];
+  const spots: Spot[] = cherries.map((dir) => ({ dir, shape: "cherry" }));
   const dir = new THREE.Vector3();
-  for (let tries = 0; tries < 6000 && spots.length < 520; tries++) {
+  for (let tries = 0; tries < 9000 && spots.length < 820; tries++) {
     randomDir(rand, dir);
     const h = terrain.sample(dir);
-    if (h < 0.06 || h > 0.44 || keepClear(dir)) continue;
+    if (h < 0.06 || h > 0.8 || keepClear(dir)) continue;
     // Thicker forest higher up, scattered trees in the lowland.
-    if (h < 0.17 && rand() > 0.45) continue;
-    spots.push({ dir: dir.clone(), pine: h > 0.2 ? rand() < 0.8 : rand() < 0.35 });
+    if (h < 0.17 && rand() > 0.5) continue;
+    const evergreen = rand() < (h > 0.2 ? 0.94 : 0.6);
+    const shape = evergreen ? (rand() < 0.45 ? "cedar" : "fir") : "round";
+    spots.push({ dir: dir.clone(), shape });
   }
-
-  const pines = spots.filter((s) => s.pine);
-  const rounds = spots.filter((s) => !s.pine);
 
   const trunk = paperMaterial({ color: "#8f6143" });
   const leaves = paperMaterial();
-
   const trunks = new THREE.InstancedMesh(
     crossed(
       shapeFrom([
@@ -99,57 +144,67 @@ export function createTrees(
     trunk,
     spots.length,
   );
-  const pineTops = new THREE.InstancedMesh(crossed(pineShape()), leaves, pines.length);
-  const roundTops = new THREE.InstancedMesh(crossed(roundShape()), leaves, rounds.length);
 
-  // Mostly greens, with the odd mustard or rust tree for some autumn colour.
-  const greens = [
-    "#6f9a55",
-    "#7fa862",
-    "#5f8d4e",
-    "#8fb36c",
-    "#6f9a55",
-    "#7fa862",
-    "#a3bd73",
-    "#d1a04e",
-    "#c47a4a",
-  ].map((c) => new THREE.Color(c));
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const spin = new THREE.Quaternion();
   const s = new THREE.Vector3();
   const p = new THREE.Vector3();
-
-  const place = (spot: (typeof spots)[number], i: number) => {
-    q.setFromUnitVectors(Y, spot.dir);
-    spin.setFromAxisAngle(Y, rand() * Math.PI * 2);
-    q.multiply(spin);
-    const scale = 0.75 + rand() * 0.6;
-    s.setScalar(scale);
-    // Sink slightly so trees on slopes don't hover.
-    p.copy(spot.dir).multiplyScalar(terrain.radiusAt(spot.dir) - 0.04);
-    m.compose(p, q, s);
-    trunks.setMatrixAt(i, m);
-    return m;
-  };
-
+  const meshes = [trunks];
+  const outlines = { fir: pineShape, cedar: cedarShape, round: roundShape, cherry: blossomShape };
   let t = 0;
-  pines.forEach((spot, i) => {
-    pineTops.setMatrixAt(i, place(spot, t++));
-    pineTops.setColorAt(i, greens[Math.floor(rand() * greens.length)]);
-  });
-  rounds.forEach((spot, i) => {
-    roundTops.setMatrixAt(i, place(spot, t++));
-    roundTops.setColorAt(i, greens[Math.floor(rand() * greens.length)]);
-  });
+  for (const shape of ["fir", "cedar", "round", "cherry"] as const) {
+    const own = spots.filter((spot) => spot.shape === shape);
+    const colors = LEAF_COLORS[shape];
+    const tops = new THREE.InstancedMesh(crossed(outlines[shape]()), leaves, own.length);
+    own.forEach((spot, i) => {
+      q.setFromUnitVectors(Y, spot.dir);
+      spin.setFromAxisAngle(Y, rand() * Math.PI * 2);
+      q.multiply(spin);
+      s.setScalar(shape === "cherry" ? 0.95 + rand() * 0.25 : 0.75 + rand() * 0.6);
+      // Sink slightly so trees on slopes don't hover.
+      p.copy(spot.dir).multiplyScalar(terrain.radiusAt(spot.dir) - 0.04);
+      m.compose(p, q, s);
+      trunks.setMatrixAt(t++, m);
+      tops.setMatrixAt(i, m);
+      tops.setColorAt(i, colors[Math.floor(rand() * colors.length)]);
+    });
+    meshes.push(tops);
+  }
 
   const group = new THREE.Group();
-  for (const mesh of [trunks, pineTops, roundTops]) {
+  for (const mesh of meshes) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
   }
+  group.add(createPetals(terrain, cherries, rand));
   return group;
+}
+
+/** Fallen blossom: pink scraps of paper on the grass under each cherry tree. */
+function createPetals(terrain: Terrain, cherries: THREE.Vector3[], rand: () => number) {
+  const perTree = 9;
+  const petals = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.045, 0.045, 0.012, 5),
+    paperMaterial({ color: "#f6c9d5" }),
+    cherries.length * perTree,
+  );
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const dir = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  cherries.forEach((tree, i) => {
+    for (let k = 0; k < perTree; k++) {
+      randomDir(rand, dir).multiplyScalar(0.05).add(tree).normalize();
+      q.setFromUnitVectors(Y, dir);
+      size.setScalar(0.7 + rand() * 0.7);
+      m.compose(dir.clone().multiplyScalar(terrain.radiusAt(dir) + 0.012), q, size);
+      petals.setMatrixAt(i * perTree + k, m);
+    }
+  });
+  petals.receiveShadow = true;
+  return petals;
 }
 
 /** A flat-bottomed cloud outline: the top edge of a few overlapping circles. */

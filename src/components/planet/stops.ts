@@ -174,3 +174,52 @@ export function buildStops(
     };
   });
 }
+
+/** Metres of road kept free of cherry trees past a building, and behind a waiting bus. */
+const AVENUE_AFTER = 1.9;
+const AVENUE_BEFORE = 1.7;
+
+/**
+ * Where to plant cherry trees: along the kerb between stops, on the
+ * buildings' side so they never come between the camera and the bus.
+ */
+export function cherryAvenues(road: Road, stops: Stop[], skipAfter: number) {
+  const trees: THREE.Vector3[] = [];
+  stops.forEach((stop, i) => {
+    // Every other gap, and none on the bridge.
+    if (i % 2 || i === skipAfter) return;
+    const start = (i + 0.5) / stops.length + AVENUE_AFTER / road.length;
+    const next = stops[(i + 1) % stops.length];
+    const end = next.u + (next.u < start ? 1 : 0) - AVENUE_BEFORE / road.length;
+    const metres = (end - start) * road.length;
+    const count = Math.floor(metres / 0.95) + 1;
+    for (let k = 0; k < count; k++) {
+      const f = road.frameAt(start + (k * 0.95) / road.length);
+      trees.push(f.position.clone().addScaledVector(f.side, 1.5).normalize());
+    }
+  });
+  return trees;
+}
+
+/** How far in front of the road trees stay clear of a stop, in metres. */
+const VIEW_DEPTH = 3.8;
+
+/**
+ * Tests whether something standing at a unit direction would hide a stop from
+ * the camera, which looks across the road from the side opposite the buildings.
+ */
+export function inFrontOfStops(road: Road, stops: Stop[]) {
+  const step = 0.6 / road.length;
+  const frames = stops.flatMap((stop, i) => {
+    const from = stop.u - 1.6 / road.length;
+    const to = (i + 0.5) / stops.length + 1.4 / road.length;
+    return Array.from({ length: Math.ceil((to - from) / step) }, (_, k) => road.frameAt(from + k * step));
+  });
+  const gap = new THREE.Vector3();
+  return (dir: THREE.Vector3) =>
+    frames.some((f) => {
+      gap.copy(dir).multiplyScalar(BED_RADIUS).sub(f.position);
+      const across = gap.dot(f.side);
+      return across < 0 && across > -VIEW_DEPTH && Math.abs(gap.dot(f.forward)) < 0.5;
+    });
+}

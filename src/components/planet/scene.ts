@@ -5,7 +5,7 @@ import { createBridge } from "./bridge";
 import { inletAt, PEAKS } from "./geography";
 import { createTrees, Sky } from "./scenery";
 import { createAtmosphere } from "./sky";
-import { buildStops, layoutStops, stationFlatten, type Stop } from "./stops";
+import { buildStops, cherryAvenues, inFrontOfStops, layoutStops, stationFlatten, type Stop } from "./stops";
 import { createTerrain } from "./terrain";
 import { Bus, TURN_SECONDS } from "./bus";
 import { Road, type Frame } from "./road";
@@ -154,7 +154,16 @@ export class PlanetScene {
     this.stops = buildStops(this.road, stations, layout);
     for (const stop of this.stops) this.world.add(stop.group);
 
-    this.world.add(createTrees(terrain, (dir) => flatten(dir) > 0.01));
+    const hidesStop = inFrontOfStops(this.road, this.stops);
+    const bridgeAfter = stations.findIndex((s) => s.building === "scienceWorld");
+    const cherries = cherryAvenues(this.road, this.stops, bridgeAfter);
+    this.world.add(
+      createTrees(
+        terrain,
+        (dir) => flatten(dir) > 0.01 || dig(dir) > 0 || hidesStop(dir),
+        cherries,
+      ),
+    );
     this.sky = new Sky();
     this.world.add(this.sky.group);
 

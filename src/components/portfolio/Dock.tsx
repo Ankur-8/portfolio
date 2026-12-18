@@ -5,6 +5,7 @@ import {
   Briefcase,
   Home,
   Mail,
+  Rain,
   Restart,
   School,
   Telescope,
@@ -27,12 +28,16 @@ export default function Dock({
   stations,
   current,
   visited,
+  raining,
   onGo,
+  onRain,
 }: {
   stations: Station[];
   current: number;
   visited: Set<number>;
+  raining: boolean;
   onGo: (index: number) => void;
+  onRain: () => void;
 }) {
   return (
     <nav
@@ -73,6 +78,21 @@ export default function Dock({
             className="flex h-9 w-9 items-center justify-center rounded-full text-foreground/70 transition-colors hover:bg-foreground/10 hover:text-accent sm:h-10 sm:w-10"
           >
             <Restart size={16} />
+          </button>
+        </li>
+        <li>
+          <button
+            onClick={onRain}
+            aria-pressed={raining}
+            aria-label="Rain"
+            title={raining ? "Stop the rain" : "Make it rain"}
+            className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors sm:h-10 sm:w-10 ${
+              raining
+                ? "bg-foreground/15 text-primary"
+                : "text-foreground/70 hover:bg-foreground/10 hover:text-accent"
+            }`}
+          >
+            <Rain size={17} />
           </button>
         </li>
       </ol>

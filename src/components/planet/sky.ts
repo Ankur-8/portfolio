@@ -6,12 +6,14 @@ import { PLANET_RADIUS } from "./terrain";
  * side. It is blended normally (not added) so it still shows against the
  * light sky behind the page.
  */
-export function createAtmosphere(sunDir: THREE.Vector3): THREE.Mesh {
+export function createAtmosphere(sunDir: THREE.Vector3) {
   const material = new THREE.ShaderMaterial({
     uniforms: {
       uSun: { value: sunDir.clone().normalize() },
       uLit: { value: new THREE.Color("#fff8e8") },
       uShade: { value: new THREE.Color("#d7ecf6") },
+      /** 1 in fair weather, fading toward 0 as it clouds over. */
+      uClear: { value: 1 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vNormal;
@@ -26,13 +28,14 @@ export function createAtmosphere(sunDir: THREE.Vector3): THREE.Mesh {
       uniform vec3 uSun;
       uniform vec3 uLit;
       uniform vec3 uShade;
+      uniform float uClear;
       varying vec3 vNormal;
       varying vec3 vWorldNormal;
       void main() {
         float rim = pow(max(0.72 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 0.0), 3.0);
         float lit = max(dot(vWorldNormal, uSun), 0.0);
         vec3 color = mix(uShade, uLit, lit);
-        gl_FragColor = vec4(color, clamp(rim * 1.1, 0.0, 0.6));
+        gl_FragColor = vec4(color, clamp(rim * 1.1, 0.0, 0.6) * uClear);
       }
     `,
     side: THREE.BackSide,

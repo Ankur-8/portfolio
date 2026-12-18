@@ -124,3 +124,10 @@ export const Restart = (p: IconProps) => (
     <path d="M5.5 15a7 7 0 1 0 1.6-7.3L4 10" />
   </Icon>
 );
+
+export const Rain = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M7 14a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.5 1.2A3.5 3.5 0 0 1 17 14H7Z" />
+    <path d="M8.5 17.5l-1 3M12.5 17.5l-1 3M16.5 17.5l-1 3" />
+  </Icon>
+);

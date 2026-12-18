@@ -241,6 +241,8 @@ type Cloud = {
   speed: number;
 };
 
+const FAIR_CLOUD = new THREE.Color("#fffcf4");
+const RAIN_CLOUD = new THREE.Color("#a9b3bd");
 const cloudPos = new THREE.Vector3();
 const pivotTurn = new THREE.Quaternion();
 
@@ -248,13 +250,14 @@ const pivotTurn = new THREE.Quaternion();
 export class Sky {
   readonly group = new THREE.Group();
   private readonly clouds: Cloud[] = [];
+  private readonly material: THREE.MeshStandardMaterial;
 
   constructor(seed = 33) {
     const rand = mulberry32(seed);
     // Clouds turn to face the viewer, which is often away from the sun, so a
     // little self-light keeps them white instead of grey.
-    const material = paperMaterial({
-      color: "#fffcf4",
+    this.material = paperMaterial({
+      color: FAIR_CLOUD,
       emissive: "#fffaf0",
       emissiveIntensity: 0.55,
     });
@@ -262,7 +265,7 @@ export class Sky {
     for (let c = 0; c < 14; c++) {
       const pivot = new THREE.Group();
       const geometry = card(cloudShape(rand), 0.07);
-      const cloud = new THREE.Mesh(geometry, material);
+      const cloud = new THREE.Mesh(geometry, this.material);
       const size = 0.8 + rand() * 0.6;
       cloud.scale.setScalar(size);
       const dir = randomDir(rand);
@@ -277,6 +280,12 @@ export class Sky {
         speed: 0.015 + rand() * 0.02,
       });
     }
+  }
+
+  /** Darken the clouds for rain: 0 is fair weather, 1 is overcast. */
+  overcast(amount: number) {
+    this.material.color.copy(FAIR_CLOUD).lerp(RAIN_CLOUD, amount);
+    this.material.emissiveIntensity = 0.55 - 0.4 * amount;
   }
 
   update(dt: number) {

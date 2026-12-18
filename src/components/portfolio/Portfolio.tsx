@@ -6,7 +6,7 @@ import type { SightId } from "@/data/sights";
 import { stations } from "@/data/stations";
 import Planet from "@/components/planet/Planet";
 import type { PlanetScene } from "@/components/planet/scene";
-import { ArrowRight, Github, Linkedin, Mail } from "@/components/icons";
+import { ArrowRight, Github, Linkedin, Mail, Rain } from "@/components/icons";
 import BusStopSign from "./BusStopSign";
 import Dock from "./Dock";
 import Express from "./Express";
@@ -39,6 +39,7 @@ export default function Portfolio() {
   /** True when the browser can't draw the planet. */
   const [failed, setFailed] = useState(false);
   const [visited, setVisited] = useState<Set<number>>(() => new Set());
+  const [raining, setRaining] = useState(false);
   /** The sight on show; a new object each tap, so tapping again restarts its timer. */
   const [sight, setSight] = useState<{ id: SightId } | null>(null);
   const [spotted, setSpotted] = useState<Set<SightId>>(() => new Set());
@@ -94,6 +95,10 @@ export default function Portfolio() {
     const timer = setTimeout(() => setSight(null), SIGHT_CARD_MS);
     return () => clearTimeout(timer);
   }, [sight]);
+
+  useEffect(() => {
+    planet?.setRain(raining);
+  }, [planet, raining]);
 
   useEffect(() => {
     if (!planet) return;
@@ -157,6 +162,13 @@ export default function Portfolio() {
 
   return (
     <div className="relative h-dvh w-full overflow-clip">
+      {/* Rain clouds over the page's sky, behind the see-through planet. */}
+      <div
+        aria-hidden="true"
+        className={`absolute inset-0 bg-gradient-to-b from-[#8fa0ae] via-[#aebbc4] to-[#cfd1cd] transition-opacity duration-[1600ms] ${
+          raining ? "opacity-100" : "opacity-0"
+        }`}
+      />
       <div className="absolute inset-0">
         <Planet
           onReady={setPlanet}
@@ -188,7 +200,12 @@ export default function Portfolio() {
         ))}
       </div>
 
-      <TopBar hideOnMobile={mode === "ride"} />
+      <TopBar
+        hideOnMobile={mode === "ride"}
+        raining={raining}
+        // The dock has its own rain button during the ride.
+        onRain={mode === "intro" ? () => setRaining((r) => !r) : undefined}
+      />
 
       {mode === "intro" && (
         <Hero onRide={() => ride(0)} onExpress={() => setExpress(true)} />
@@ -222,7 +239,7 @@ export default function Portfolio() {
           )}
 
           <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-3 sm:bottom-4">
-            <Dock stations={stations} current={target} visited={visited} onGo={go} />
+            <Dock stations={stations} current={target} visited={visited} raining={raining} onGo={go} onRain={() => setRaining((r) => !r)} />
           </div>
         </>
       )}
@@ -255,25 +272,45 @@ export default function Portfolio() {
   );
 }
 
-function TopBar({ hideOnMobile }: { hideOnMobile: boolean }) {
+const TOP_BUTTON =
+  "paper pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm transition-colors hover:text-accent";
+
+function TopBar({
+  hideOnMobile,
+  raining,
+  onRain,
+}: {
+  hideOnMobile: boolean;
+  raining: boolean;
+  onRain?: () => void;
+}) {
   return (
     <div
       className={`pointer-events-none absolute inset-x-0 top-0 z-20 items-center justify-between p-3 sm:p-4 ${
         hideOnMobile ? "hidden lg:flex" : "flex"
       }`}
     >
-      <a
-        href={profile.links.github}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="paper pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm transition-colors hover:text-accent"
-      >
-        <Github size={16} /> GitHub
-      </a>
-      <a
-        href={`mailto:${profile.email}`}
-        className="paper pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm transition-colors hover:text-accent"
-      >
+      <div className="flex gap-2">
+        <a
+          href={profile.links.github}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={TOP_BUTTON}
+        >
+          <Github size={16} /> GitHub
+        </a>
+        {onRain && (
+          <button
+            onClick={onRain}
+            aria-pressed={raining}
+            title={raining ? "Stop the rain" : "Make it rain"}
+            className={`${TOP_BUTTON} ${raining ? "text-accent" : ""}`}
+          >
+            <Rain size={16} /> Rain
+          </button>
+        )}
+      </div>
+      <a href={`mailto:${profile.email}`} className={TOP_BUTTON}>
         <Mail size={16} /> Contact
       </a>
     </div>

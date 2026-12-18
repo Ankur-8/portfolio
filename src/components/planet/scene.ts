@@ -4,6 +4,7 @@ import type { SightId } from "@/data/sights";
 import { stations, type StationBuilding } from "@/data/stations";
 import { createBridge } from "./bridge";
 import { inletAt, PEAKS } from "./geography";
+import { Rain } from "./rain";
 import { createTrees, Sky } from "./scenery";
 import { Sights } from "./sights";
 import { createAtmosphere } from "./sky";
@@ -66,6 +67,11 @@ function tripProgress(t: number, duration: number, ramp: number) {
   return Math.min(1, covered / area);
 }
 
+/** Seconds for the weather to change. */
+const WEATHER_SECONDS = 1.6;
+/** Sunshine and skylight, fair and in the rain. */
+const SUN = { fair: 2.3, rain: 0.75 };
+const SKYLIGHT = { fair: 1.7, rain: 1.55 };
 /** Seconds the view trembles after the gun goes off. */
 const SHAKE_SECONDS = 0.6;
 
@@ -92,6 +98,13 @@ export class PlanetScene {
   private readonly timer = new THREE.Timer();
   private readonly sky: Sky;
   private readonly sights: Sights;
+  private readonly rain = new Rain();
+  private readonly sun = new THREE.DirectionalLight("#fff4e0", SUN.fair);
+  private readonly skylight = new THREE.HemisphereLight("#e6f3ff", "#dccaa5", SKYLIGHT.fair);
+  private readonly haze = createAtmosphere(SUN_DIR);
+  private raining = false;
+  /** 0 is fair, 1 is raining; eases between them. */
+  private wetness = 0;
   private shake = 0;
   /** The part of the planet that hides what is behind it from taps. */
   private readonly globe = new THREE.Sphere(new THREE.Vector3(), PLANET_RADIUS - 0.25);
@@ -184,6 +197,7 @@ export class PlanetScene {
     this.sights = new Sights(this.road, places, terrain, reducedMotion);
     this.sights.onNine = () => this.seeSight("gun");
     this.world.add(this.sights.group);
+    this.world.add(this.rain.mesh);
 
     this.roadFrame = this.road.frameAt(0);
     this.bus = new Bus(this.road);
@@ -199,7 +213,7 @@ export class PlanetScene {
       .multiplyScalar(ORBIT_DISTANCE);
     this.scene.add(this.world);
 
-    this.scene.add(createAtmosphere(SUN_DIR));
+    this.scene.add(this.haze);
 
     this.timer.connect(document);
 
@@ -346,9 +360,9 @@ export class PlanetScene {
 
   private addLights() {
     // Bright, even daylight: a pale blue sky above and warm card-coloured bounce below.
-    this.scene.add(new THREE.HemisphereLight("#e6f3ff", "#dccaa5", 1.7));
+    this.scene.add(this.skylight);
 
-    const sun = new THREE.DirectionalLight("#fff4e0", 2.3);
+    const sun = this.sun;
     sun.position.copy(SUN_DIR).multiplyScalar(40);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -391,6 +405,7 @@ export class PlanetScene {
     else this.controls.update(dt);
     // Riding, no cloud may drift between the camera and the bus.
     const riding = this.mode === "ride";
+    this.changeWeather(dt);
     this.sights.update(dt);
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt / SHAKE_SECONDS);
@@ -399,6 +414,24 @@ export class PlanetScene {
     this.sky.face(this.camera, riding ? this.camera.position.distanceTo(this.roadFrame.position) : 8);
     this.renderer.render(this.scene, this.camera);
     this.updateLabels();
+  }
+
+  /** Start or stop the rain. */
+  setRain(raining: boolean) {
+    this.raining = raining;
+  }
+
+  private changeWeather(dt: number) {
+    const goal = this.raining ? 1 : 0;
+    if (this.wetness !== goal) {
+      const step = this.reducedMotion ? 1 : dt / WEATHER_SECONDS;
+      this.wetness = THREE.MathUtils.clamp(this.wetness + (goal ? step : -step), 0, 1);
+      this.sun.intensity = THREE.MathUtils.lerp(SUN.fair, SUN.rain, this.wetness);
+      this.skylight.intensity = THREE.MathUtils.lerp(SKYLIGHT.fair, SKYLIGHT.rain, this.wetness);
+      this.sky.overcast(this.wetness);
+      this.haze.material.uniforms.uClear.value = 1 - 0.85 * this.wetness;
+    }
+    this.rain.update(this.reducedMotion ? 0 : dt, this.wetness);
   }
 
   private moveBus(dt: number) {

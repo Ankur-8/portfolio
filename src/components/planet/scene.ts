@@ -399,10 +399,11 @@ export class PlanetScene {
       this.roadFrame,
     );
     const narrow = this.panel === "bottom";
-    const height = narrow ? (stop ? 8 : 6.5) : stop ? 4.9 : 4.6;
-    const away = narrow ? (stop ? 11.8 : 9.5) : stop ? 8.8 : 7.6;
+    const height = narrow ? (stop ? 8.9 : 6.5) : stop ? 4.9 : 4.6;
+    const away = narrow ? (stop ? 13.2 : 9.5) : stop ? 8.8 : 7.6;
     // Parked, the stop stretches from the bus behind to the building ahead.
-    const centre = stop ? STOP_CENTRE : 0;
+    // Narrow screens favour the building, letting the back of the bus go first.
+    const centre = stop ? STOP_CENTRE + (narrow ? 0.75 : 0) : 0;
     const lead = this.reducedMotion ? 0 : this.velocity * CAMERA_LEAD;
     this.goalPos
       .copy(f.position)
@@ -416,7 +417,7 @@ export class PlanetScene {
       .addScaledVector(f.forward, centre + lead);
     if (stop && !narrow) this.goalLook.addScaledVector(f.side, 0.8);
     // Shift the subject away from the panel: left of it, or above it.
-    if (narrow) this.goalLook.addScaledVector(f.up, stop ? -4.3 : -2.2);
+    if (narrow) this.goalLook.addScaledVector(f.up, stop ? -4.1 : -2.2);
     else this.goalLook.addScaledVector(f.forward, stop ? 1.7 : 0.8);
 
     this.goalUp.copy(f.up);

@@ -229,13 +229,13 @@ export class Sky {
   }
 
   /**
-   * Turn every cloud's face to the camera, like a stage flat, and shrink
-   * away any the camera is about to fly through so they never fill the view.
+   * Turn every cloud's face to the camera, like a stage flat, and shrink away
+   * any nearer than the clear distance so they never hide the view.
    */
-  face(camera: THREE.Camera) {
+  face(camera: THREE.Camera, clear: number) {
     for (const c of this.clouds) {
       c.card.getWorldPosition(cloudPos);
-      const near = THREE.MathUtils.smoothstep(cloudPos.distanceTo(camera.position), 3, 8);
+      const near = THREE.MathUtils.smoothstep(cloudPos.distanceTo(camera.position), clear * 0.85, clear * 1.05);
       c.card.scale.setScalar(Math.max(c.size * near, 1e-3));
       c.card.visible = near > 0.01;
       // Turn exactly as the camera is turned, so every cloud lies flat to the

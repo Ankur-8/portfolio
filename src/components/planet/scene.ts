@@ -341,7 +341,9 @@ export class PlanetScene {
     if (this.mode === "ride") this.followBus(dt);
     else if (this.returning > 0) this.returnToOrbit(dt);
     else this.controls.update(dt);
-    this.sky.face(this.camera);
+    // Riding, no cloud may drift between the camera and the bus.
+    const riding = this.mode === "ride";
+    this.sky.face(this.camera, riding ? this.camera.position.distanceTo(this.roadFrame.position) : 8);
     this.renderer.render(this.scene, this.camera);
     this.updateLabels();
   }

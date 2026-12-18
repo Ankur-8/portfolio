@@ -231,3 +231,66 @@ const builders: Record<StationBuilding, (color: string) => THREE.Group> = {
 export function createBuilding(kind: StationBuilding, color: string) {
   return builders[kind](color);
 }
+
+const SIGN_BLUE = "#2f5f8f";
+const PAPER = "#fbf6ea";
+
+/**
+ * A bus stop flag on a pole: a blue sign with a little bus cut out of card on
+ * both faces, its front toward local +Z.
+ */
+export function createStopFlag() {
+  const g = new THREE.Group();
+  add(g, new THREE.CylinderGeometry(0.028, 0.034, 1.9, 6), mat(DARK), 0, 0.45, 0);
+  block(g, 0.46, 0.46, 0.07, mat(SIGN_BLUE), 0, 0.92, 0);
+  for (const z of [0.041, -0.041]) {
+    block(g, 0.3, 0.19, 0.014, mat(PAPER), 0, 1.08, z);
+    for (const x of [-0.09, 0, 0.09]) block(g, 0.065, 0.07, 0.022, mat(SIGN_BLUE), x, 1.16, z);
+    for (const x of [-0.08, 0.08]) {
+      const wheel = add(g, new THREE.CylinderGeometry(0.036, 0.036, 0.016, 10), mat(PAPER), x, 1.065, z);
+      wheel.rotation.x = Math.PI / 2;
+    }
+  }
+  // Timetable case at reading height.
+  block(g, 0.15, 0.22, 0.04, mat(PAPER), 0, 0.45, 0.03);
+  return g;
+}
+
+/** Overall width of the shelter, across its slab and roof. */
+export const SHELTER_WIDTH = 1.5;
+
+/**
+ * A bus shelter, open toward local +Z: glass back and end, a bench, a roof in
+ * the stop's colour and a timetable panel.
+ */
+export function createShelter(color: string) {
+  const g = new THREE.Group();
+  const w = SHELTER_WIDTH - 0.2;
+  const d = 0.5;
+  // Kerbed slab, deep enough to meet uneven ground.
+  block(g, w + 0.2, 0.66, d + 0.16, mat(STONE), 0, -0.6, 0);
+  for (const x of [-w / 2 + 0.04, w / 2 - 0.04]) {
+    for (const z of [-d / 2 + 0.04, d / 2 - 0.04]) {
+      block(g, 0.04, 0.92, 0.04, mat(DARK), x, 0.06, z);
+    }
+  }
+  // Glass back in two panes, and one glass end.
+  for (const x of [-0.3, 0.3]) block(g, 0.54, 0.6, 0.02, mat(GLASS), x, 0.26, -d / 2 + 0.04);
+  block(g, 0.03, 0.72, 0.03, mat(DARK), 0, 0.2, -d / 2 + 0.04);
+  block(g, 0.02, 0.6, d - 0.12, mat(GLASS), w / 2 - 0.04, 0.26, 0);
+  // Bench.
+  block(g, 0.7, 0.04, 0.18, mat(TIMBER), 0.16, 0.28, -0.08);
+  for (const x of [-0.12, 0.44]) block(g, 0.04, 0.22, 0.14, mat(DARK), x, 0.06, -0.08);
+  // Timetable, on the back wall beside the bench.
+  block(g, 0.24, 0.36, 0.03, mat(PAPER), -0.42, 0.4, -d / 2 + 0.07);
+  block(g, 0.24, 0.07, 0.035, mat(color), -0.42, 0.7, -d / 2 + 0.07);
+  for (let i = 0; i < 3; i++) block(g, 0.16, 0.015, 0.035, mat(DARK), -0.42, 0.46 + i * 0.07, -d / 2 + 0.07);
+  // Roof: a coloured slab over a cream fascia, tipped back to shed the rain.
+  const roof = new THREE.Group();
+  block(roof, w + 0.16, 0.05, d + 0.22, mat(PAPER), 0, 0, 0);
+  block(roof, w + 0.22, 0.05, d + 0.28, mat(color), 0, 0.05, 0);
+  roof.position.set(0, 0.97, 0.02);
+  roof.rotation.x = -0.07;
+  g.add(roof);
+  return g;
+}

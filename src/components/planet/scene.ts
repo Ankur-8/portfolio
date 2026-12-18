@@ -5,7 +5,7 @@ import { createTrees, Sky } from "./scenery";
 import { createAtmosphere } from "./sky";
 import { buildStops, layoutStops, stationFlatten, type Stop } from "./stops";
 import { createTerrain } from "./terrain";
-import { Bus } from "./bus";
+import { Bus, TURN_SECONDS } from "./bus";
 import { Road, type Frame } from "./road";
 
 export type SceneOptions = {
@@ -38,6 +38,12 @@ const MAX_RAMP_SECONDS = 1.6;
 const IDLE_SPEED = 0.85;
 /** Metres either side of the bus the ride camera averages its heading over. */
 const CAMERA_HEADING_SPAN = 4;
+/** The middle of a whole stop, in metres along the road from its shelter. */
+const STOP_CENTRE = -0.85;
+/** How quickly the ride camera eases toward where it should be, per second. */
+const CAMERA_RATE = 2.6;
+/** Seconds ahead of the bus the camera aims, to make up for easing behind it. */
+const CAMERA_LEAD = 0.3;
 
 /**
  * Fraction of a trip covered after t of duration seconds: a smooth speed-up
@@ -88,6 +94,8 @@ export class PlanetScene {
   private panel: PanelSide = "right";
   private trip: Trip | null = null;
   private current = -1;
+  /** The bus's speed along the road's direction, in metres per second. */
+  private velocity = 0;
   /** Seconds left of the glide back out to orbit. */
   private returning = 0;
   private readonly look = new THREE.Vector3();
@@ -340,6 +348,7 @@ export class PlanetScene {
 
   private moveBus(dt: number) {
     let speed = 0;
+    let pullingIn = false;
     if (this.trip) {
       const trip = this.trip;
       trip.t = Math.min(trip.duration, trip.t + dt);
@@ -347,6 +356,8 @@ export class PlanetScene {
       const progress = tripProgress(trip.t, trip.duration, trip.ramp);
       this.bus.u = (trip.from + trip.delta * progress + 1) % 1;
       speed = Road.delta(before, this.bus.u) / Math.max(dt, 1e-3);
+      // Coming back along the route, swing round just before the stop.
+      pullingIn = trip.duration - trip.t < TURN_SECONDS + 0.1;
       if (trip.t >= trip.duration) {
         this.trip = null;
         this.arrive(trip.index);
@@ -356,7 +367,8 @@ export class PlanetScene {
       speed = IDLE_SPEED / this.road.length;
       this.bus.u = (this.bus.u + dt * speed) % 1;
     }
-    this.bus.update(dt, speed);
+    this.velocity = speed * this.road.length;
+    this.bus.update(dt, speed, pullingIn);
   }
 
   /** Ease the camera toward its goal without cutting through the planet. */
@@ -379,29 +391,36 @@ export class PlanetScene {
 
   private followBus(dt: number) {
     // Follow the line's general heading, not every twist of the meander.
+    // Parked, frame the whole stop: building, shelter and bus.
+    const stop = this.current >= 0 ? this.stops[this.current] : null;
     const f = this.road.smoothFrameAt(
-      this.bus.u,
+      stop ? stop.viewU : this.bus.u,
       CAMERA_HEADING_SPAN,
       this.roadFrame,
     );
     const narrow = this.panel === "bottom";
-    const height = narrow ? 6.5 : 4.6;
-    const away = narrow ? 9.5 : 7.6;
+    const height = narrow ? (stop ? 8 : 6.5) : stop ? 4.9 : 4.6;
+    const away = narrow ? (stop ? 11.8 : 9.5) : stop ? 8.8 : 7.6;
+    // Parked, the stop stretches from the bus behind to the building ahead.
+    const centre = stop ? STOP_CENTRE : 0;
+    const lead = this.reducedMotion ? 0 : this.velocity * CAMERA_LEAD;
     this.goalPos
       .copy(f.position)
       .addScaledVector(f.up, height)
       .addScaledVector(f.side, -away)
-      .addScaledVector(f.forward, -2.2);
+      .addScaledVector(f.forward, stop ? centre + (narrow ? 0 : 1) : lead - 2.2);
 
-    const stop = this.current >= 0 ? this.stops[this.current] : null;
-    if (stop) this.goalLook.copy(stop.focus);
-    else this.goalLook.copy(f.position).addScaledVector(f.up, 0.8);
+    this.goalLook
+      .copy(f.position)
+      .addScaledVector(f.up, 0.8)
+      .addScaledVector(f.forward, centre + lead);
+    if (stop && !narrow) this.goalLook.addScaledVector(f.side, 0.8);
     // Shift the subject away from the panel: left of it, or above it.
-    if (narrow) this.goalLook.addScaledVector(f.up, -2.2);
-    else this.goalLook.addScaledVector(f.forward, 2.8);
+    if (narrow) this.goalLook.addScaledVector(f.up, stop ? -4.3 : -2.2);
+    else this.goalLook.addScaledVector(f.forward, stop ? 1.7 : 0.8);
 
     this.goalUp.copy(f.up);
-    this.glide(dt, this.reducedMotion ? 60 : 2.6);
+    this.glide(dt, this.reducedMotion ? 60 : CAMERA_RATE);
   }
 
   private returnToOrbit(dt: number) {

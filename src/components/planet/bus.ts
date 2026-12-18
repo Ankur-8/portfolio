@@ -146,6 +146,8 @@ const SCALE = 1.45;
 const LANE = 0.36;
 /** Radians per second the bus turns when it has to head the other way. */
 const TURN_RATE = 3.6;
+/** Seconds a U-turn takes. */
+export const TURN_SECONDS = Math.PI / TURN_RATE;
 
 /**
  * The bus and its exhaust. It always faces the way it is going: when a trip
@@ -219,9 +221,14 @@ export class Bus {
     this.body.matrixWorldNeedsUpdate = true;
   }
 
-  /** Move the bus to u, turn it toward its travel and update the exhaust; speed is in u per second. */
-  update(dt: number, speed: number) {
-    if (Math.abs(speed) > 1e-6) this.steer(Math.sign(speed));
+  /**
+   * Move the bus to u, turn it toward its travel and update the exhaust; speed
+   * is in u per second. While pulling in it faces the route instead, so it
+   * always ends up at the kerb beside the building.
+   */
+  update(dt: number, speed: number, pullingIn = false) {
+    if (pullingIn) this.steer(1);
+    else if (Math.abs(speed) > 1e-6) this.steer(Math.sign(speed));
     if (this.yaw > this.targetYaw) {
       this.yaw = Math.max(this.targetYaw, this.yaw - TURN_RATE * dt);
       if (this.yaw === this.targetYaw && this.yaw <= -Math.PI * 2) {

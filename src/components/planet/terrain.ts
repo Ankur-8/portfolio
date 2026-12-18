@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { createNoise3D, fbm, mulberry32 } from "./noise";
+import type { Peak } from "./geography";
 import { paperMaterial } from "./paper";
 
 export const PLANET_RADIUS = 10;
@@ -8,6 +9,8 @@ export const LAND_AMP = 1.35;
 const WATER_AMP = 0.25;
 /** Height (in noise units) the land is pressed to under the road. */
 export const ROAD_BED = 0.09;
+/** Depth (in noise units) of the dug channel under the bridge. */
+const INLET_BED = -0.9;
 
 export type Terrain = {
   mesh: THREE.Mesh;
@@ -22,6 +25,10 @@ type Options = {
   detail?: number;
   /** 0..1 for each unit direction: how strongly to flatten ground there. */
   flatten?: (dir: THREE.Vector3) => number;
+  /** 0..1 for each unit direction: how strongly to dig a water channel there. */
+  dig?: (dir: THREE.Vector3) => number;
+  /** Mountains to raise on top of the rolling land. */
+  peaks?: Peak[];
 };
 
 // Muted card-stock colours rather than saturated ones, so the planet reads
@@ -33,9 +40,10 @@ const PALETTE = {
   sand: new THREE.Color("#ecd9a9"),
   grass: new THREE.Color("#aac57c"),
   meadow: new THREE.Color("#95b868"),
-  forest: new THREE.Color("#749d58"),
-  rock: new THREE.Color("#ab9d85"),
-  snow: new THREE.Color("#faf4e6"),
+  forest: new THREE.Color("#6a9660"),
+  evergreen: new THREE.Color("#5a8562"),
+  rock: new THREE.Color("#838b92"),
+  snow: new THREE.Color("#ffffff"),
 };
 
 function colorFor(h: number, jitter: number, out: THREE.Color) {
@@ -45,15 +53,19 @@ function colorFor(h: number, jitter: number, out: THREE.Color) {
   else if (h < 0.05) out.copy(PALETTE.sand);
   else if (h < 0.17) out.copy(jitter > 0 ? PALETTE.grass : PALETTE.meadow);
   else if (h < 0.4) out.copy(PALETTE.forest);
-  else if (h < 0.58) out.copy(PALETTE.rock);
+  // Evergreens climb most of the way up; the tree and snow lines are ragged.
+  else if (h < 0.95 + jitter * 0.14) out.copy(PALETTE.evergreen);
+  else if (h < 1.3 + jitter * 0.12) out.copy(PALETTE.rock);
   else out.copy(PALETTE.snow);
   return out.offsetHSL(0, 0, jitter * 0.035);
 }
 
 export function createTerrain({
   seed = 7,
-  detail = 30,
+  detail = 38,
   flatten,
+  dig,
+  peaks = [],
 }: Options = {}): Terrain {
   const noise = createNoise3D(mulberry32(seed));
   const detailNoise = createNoise3D(mulberry32(seed + 1));
@@ -63,14 +75,31 @@ export function createTerrain({
     // Ridged noise lifts a few mountain ranges out of the land.
     const ridge = 1 - Math.abs(detailNoise(dir.x * 2.2, dir.y * 2.2, dir.z * 2.2));
     const lift = THREE.MathUtils.smoothstep(base, 0.14, 0.34);
-    return base + Math.pow(ridge, 6) * 0.14 * lift;
+    const land = base + Math.pow(ridge, 6) * 0.14 * lift;
+    return Math.max(land, mountains(dir, land));
+  };
+
+  const mountains = (dir: THREE.Vector3, land: number) => {
+    let top = -Infinity;
+    for (const p of peaks) {
+      const angle = dir.angleTo(p.dir);
+      if (angle > p.reach * 1.3) continue;
+      // Spurs and gullies: the foot reaches further in some directions, and
+      // the slopes are creased more the further down they go.
+      const crease = detailNoise(dir.x * 5, dir.y * 5, dir.z * 5);
+      const t = angle / (p.reach * (1 + 0.3 * crease * Math.min(1, (angle / p.reach) * 3)));
+      if (t >= 1) continue;
+      const foot = Math.min(land, 0.12);
+      top = Math.max(top, foot + (p.height / LAND_AMP - foot) * Math.pow(1 - t, 1.25));
+    }
+    return top;
   };
 
   const sample = (dir: THREE.Vector3) => {
     const h = raw(dir);
-    if (!flatten) return h;
-    const f = flatten(dir);
-    return f > 0 ? h + (ROAD_BED - h) * f : h;
+    const f = flatten?.(dir) ?? 0;
+    const bed = h + (ROAD_BED - h) * f;
+    return THREE.MathUtils.lerp(bed, INLET_BED, dig?.(dir) ?? 0);
   };
 
   const heightToRadius = (h: number) =>
@@ -88,6 +117,16 @@ export function createTerrain({
   const pos = geometry.getAttribute("position") as THREE.BufferAttribute;
   const heights = new Float32Array(pos.count);
   const dir = new THREE.Vector3();
+  // Move the nearest vertex onto each summit, so none is lost between points.
+  for (const p of peaks) {
+    let nearest = 0;
+    let best = -1;
+    for (let i = 0; i < pos.count; i++) {
+      const d = dir.fromBufferAttribute(pos, i).normalize().dot(p.dir);
+      if (d > best) [best, nearest] = [d, i];
+    }
+    pos.setXYZ(nearest, p.dir.x, p.dir.y, p.dir.z);
+  }
   for (let i = 0; i < pos.count; i++) {
     dir.fromBufferAttribute(pos, i).normalize();
     const h = sample(dir);

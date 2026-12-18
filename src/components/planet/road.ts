@@ -13,6 +13,18 @@ const MEANDER_LAT = 0.7;
 /** How much each bend doubles back along the ring. */
 const MEANDER_LON = 0.2;
 
+/** The road circles the planet on a ring tipped away from the equator. */
+const RING_TILT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.42, 0.3, 0.18));
+
+/** Unit direction at a longitude and latitude, in radians, on the road's tilted ring. */
+export function onRing(lon: number, lat: number) {
+  return new THREE.Vector3(
+    Math.cos(lon) * Math.cos(lat),
+    Math.sin(lat),
+    Math.sin(lon) * Math.cos(lat),
+  ).applyQuaternion(RING_TILT);
+}
+
 export type Frame = {
   position: THREE.Vector3;
   /** Away from the planet's centre. */
@@ -36,9 +48,6 @@ export class Road {
   private readonly samples: THREE.Vector3[];
 
   constructor() {
-    const tilt = new THREE.Quaternion().setFromEuler(
-      new THREE.Euler(0.42, 0.3, 0.18),
-    );
     const points: THREE.Vector3[] = [];
     const n = 200;
     for (let i = 0; i < n; i++) {
@@ -49,15 +58,7 @@ export class Road {
       // tightest bend gentle enough for the bus (radius ~3.9).
       const lat = MEANDER_LAT * Math.sin(MEANDERS * t);
       const lon = t - MEANDER_LON * Math.sin(2 * MEANDERS * t);
-      points.push(
-        new THREE.Vector3(
-          Math.cos(lon) * Math.cos(lat),
-          Math.sin(lat),
-          Math.sin(lon) * Math.cos(lat),
-        )
-          .applyQuaternion(tilt)
-          .multiplyScalar(BED_RADIUS),
-      );
+      points.push(onRing(lon, lat).multiplyScalar(BED_RADIUS));
     }
     this.curve = new THREE.CatmullRomCurve3(points, true, "centripetal");
     this.curve.arcLengthDivisions = 4000;

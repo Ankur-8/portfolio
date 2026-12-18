@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { stations } from "@/data/stations";
-import { PEAKS } from "./geography";
+import { createBridge } from "./bridge";
+import { inletAt, PEAKS } from "./geography";
 import { createTrees, Sky } from "./scenery";
 import { createAtmosphere } from "./sky";
 import { buildStops, layoutStops, stationFlatten, type Stop } from "./stops";
@@ -144,9 +145,11 @@ export class PlanetScene {
     const flatten = (dir: THREE.Vector3) =>
       Math.max(this.road.flattenAt(dir), nearStation(dir));
 
-    const terrain = createTerrain({ flatten, peaks: PEAKS });
+    const dig = inletAt(this.road);
+    const terrain = createTerrain({ flatten, dig, peaks: PEAKS });
     this.world.add(terrain.mesh);
     this.world.add(this.road.buildMesh());
+    this.world.add(createBridge(this.road));
 
     this.stops = buildStops(this.road, stations, layout);
     for (const stop of this.stops) this.world.add(stop.group);

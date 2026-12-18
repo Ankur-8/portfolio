@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { profile } from "@/data/profile";
+import type { SightId } from "@/data/sights";
 import { stations } from "@/data/stations";
 import Planet from "@/components/planet/Planet";
 import type { PlanetScene } from "@/components/planet/scene";
@@ -10,9 +11,13 @@ import BusStopSign from "./BusStopSign";
 import Dock from "./Dock";
 import Express from "./Express";
 import Loader from "./Loader";
+import SightCard from "./SightCard";
 import StationPanel from "./StationPanel";
 
 type Mode = "intro" | "ride";
+
+/** How long a sight's card stays up. */
+const SIGHT_CARD_MS = 6000;
 
 const wrap = (i: number) => (i + stations.length) % stations.length;
 
@@ -34,6 +39,9 @@ export default function Portfolio() {
   /** True when the browser can't draw the planet. */
   const [failed, setFailed] = useState(false);
   const [visited, setVisited] = useState<Set<number>>(() => new Set());
+  /** The sight on show; a new object each tap, so tapping again restarts its timer. */
+  const [sight, setSight] = useState<{ id: SightId } | null>(null);
+  const [spotted, setSpotted] = useState<Set<SightId>>(() => new Set());
   const labelRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const go = useCallback(
@@ -75,6 +83,17 @@ export default function Portfolio() {
     setArrived(index);
     setVisited((v) => (v.has(index) ? v : new Set(v).add(index)));
   }, []);
+
+  const spot = useCallback((id: SightId) => {
+    setSight({ id });
+    setSpotted((s) => (s.has(id) ? s : new Set(s).add(id)));
+  }, []);
+
+  useEffect(() => {
+    if (!sight) return;
+    const timer = setTimeout(() => setSight(null), SIGHT_CARD_MS);
+    return () => clearTimeout(timer);
+  }, [sight]);
 
   useEffect(() => {
     if (!planet) return;
@@ -143,6 +162,7 @@ export default function Portfolio() {
           onReady={setPlanet}
           onSelect={select}
           onArrive={arrive}
+          onSight={spot}
           onError={() => setFailed(true)}
           labelsRef={labelRefs}
         />
@@ -206,6 +226,15 @@ export default function Portfolio() {
           </div>
         </>
       )}
+
+      <div
+        aria-live="polite"
+        className={`pointer-events-none absolute inset-x-0 z-30 flex justify-center px-3 ${
+          mode === "ride" ? "top-24 md:justify-start md:pl-4 lg:top-20" : "top-16 sm:top-4"
+        }`}
+      >
+        {sight && !express && <SightCard key={sight.id} id={sight.id} spotted={spotted.size} />}
+      </div>
 
       {(express || failed) && (
         <Express

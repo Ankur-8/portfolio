@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
+import type { SightId } from "@/data/sights";
 import { PlanetScene } from "./scene";
 
 type Props = {
@@ -9,6 +10,8 @@ type Props = {
   onReady?: (planet: PlanetScene | null) => void;
   onSelect?: (index: number) => void;
   onArrive?: (index: number) => void;
+  /** Called when someone taps one of the hidden Vancouver sights. */
+  onSight?: (id: SightId) => void;
   /** Called if the browser can't draw the scene (no WebGL, for example). */
   onError?: () => void;
   /** Elements to pin above each station, in station order. */
@@ -20,6 +23,7 @@ export default function PlanetCanvas({
   onReady,
   onSelect,
   onArrive,
+  onSight,
   onError,
   labelsRef,
 }: Props) {
@@ -28,12 +32,14 @@ export default function PlanetCanvas({
   const onReadyRef = useRef(onReady);
   const onSelectRef = useRef(onSelect);
   const onArriveRef = useRef(onArrive);
+  const onSightRef = useRef(onSight);
   const onErrorRef = useRef(onError);
   useEffect(() => {
     onErrorRef.current = onError;
     onReadyRef.current = onReady;
     onSelectRef.current = onSelect;
     onArriveRef.current = onArrive;
+    onSightRef.current = onSight;
   });
 
   useEffect(() => {
@@ -53,6 +59,7 @@ export default function PlanetCanvas({
     }
     planet.onSelect = (i) => onSelectRef.current?.(i);
     planet.onArrive = (i) => onArriveRef.current?.(i);
+    planet.onSight = (id) => onSightRef.current?.(id);
     if (labelsRef) planet.setLabels(labelsRef.current);
     if (process.env.NODE_ENV === "development") {
       // Handy for poking at the scene from the browser console.

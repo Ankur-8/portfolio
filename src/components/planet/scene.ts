@@ -1,12 +1,14 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { stations } from "@/data/stations";
+import type { SightId } from "@/data/sights";
+import { stations, type StationBuilding } from "@/data/stations";
 import { createBridge } from "./bridge";
 import { inletAt, PEAKS } from "./geography";
 import { createTrees, Sky } from "./scenery";
+import { Sights } from "./sights";
 import { createAtmosphere } from "./sky";
 import { buildStops, cherryAvenues, inFrontOfStops, layoutStops, stationFlatten, type Stop } from "./stops";
-import { createTerrain } from "./terrain";
+import { createTerrain, PLANET_RADIUS } from "./terrain";
 import { Bus, TURN_SECONDS } from "./bus";
 import { Road, type Frame } from "./road";
 
@@ -64,7 +66,12 @@ function tripProgress(t: number, duration: number, ramp: number) {
   return Math.min(1, covered / area);
 }
 
+/** Seconds the view trembles after the gun goes off. */
+const SHAKE_SECONDS = 0.6;
+
 const SUN_DIR = new THREE.Vector3(-0.6, 0.7, 0.55).normalize();
+
+const stopOf = (building: StationBuilding) => stations.findIndex((s) => s.building === building);
 
 /**
  * Owns the WebGL renderer, camera and everything on the planet. React only
@@ -84,6 +91,10 @@ export class PlanetScene {
 
   private readonly timer = new THREE.Timer();
   private readonly sky: Sky;
+  private readonly sights: Sights;
+  private shake = 0;
+  /** The part of the planet that hides what is behind it from taps. */
+  private readonly globe = new THREE.Sphere(new THREE.Vector3(), PLANET_RADIUS - 0.25);
   private readonly reducedMotion: boolean;
   private frame = 0;
   private labels: (HTMLElement | null)[] = [];
@@ -110,6 +121,8 @@ export class PlanetScene {
   onSelect?: (index: number) => void;
   /** Called when the bus pulls in at a stop. */
   onArrive?: (index: number) => void;
+  /** Called when someone taps one of the sights, or the gun fires at nine. */
+  onSight?: (id: SightId) => void;
 
   constructor(canvas: HTMLCanvasElement, { reducedMotion }: SceneOptions) {
     this.reducedMotion = reducedMotion;
@@ -155,8 +168,8 @@ export class PlanetScene {
     for (const stop of this.stops) this.world.add(stop.group);
 
     const hidesStop = inFrontOfStops(this.road, this.stops);
-    const bridgeAfter = stations.findIndex((s) => s.building === "scienceWorld");
-    const cherries = cherryAvenues(this.road, this.stops, bridgeAfter);
+    // The bridge is just after Science World.
+    const cherries = cherryAvenues(this.road, this.stops, stopOf("scienceWorld"));
     this.world.add(
       createTrees(
         terrain,
@@ -166,6 +179,11 @@ export class PlanetScene {
     );
     this.sky = new Sky();
     this.world.add(this.sky.group);
+
+    const places = { lawn: this.stops[stopOf("clockTower")], shore: this.stops[stopOf("steamClock")] };
+    this.sights = new Sights(this.road, places, terrain, reducedMotion);
+    this.sights.onNine = () => this.seeSight("gun");
+    this.world.add(this.sights.group);
 
     this.roadFrame = this.road.frameAt(0);
     this.bus = new Bus(this.road);
@@ -253,7 +271,8 @@ export class PlanetScene {
     this.labels = labels;
   }
 
-  private stopUnder(e: PointerEvent): number | null {
+  /** The stop or sight under the pointer, unless the planet is in the way. */
+  private under(e: PointerEvent): { stop: number } | { sight: SightId } | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(
       ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -261,12 +280,24 @@ export class PlanetScene {
     );
     this.raycaster.setFromCamera(ndc, this.camera);
     const hit = this.raycaster.intersectObjects(
-      this.stops.map((s) => s.group),
+      [...this.sights.targets, ...this.stops.map((s) => s.group)],
       true,
     )[0];
-    let obj: THREE.Object3D | null = hit?.object ?? null;
-    while (obj && obj.userData.stop === undefined) obj = obj.parent;
-    return obj ? (obj.userData.stop as number) : null;
+    if (!hit) return null;
+    const ground = this.raycaster.ray.intersectSphere(this.globe, this.tmp);
+    if (ground && ground.distanceTo(this.camera.position) < hit.distance) return null;
+    let obj: THREE.Object3D | null = hit.object;
+    while (obj) {
+      if (obj.userData.sight !== undefined) return { sight: obj.userData.sight as SightId };
+      if (obj.userData.stop !== undefined) return { stop: obj.userData.stop as number };
+      obj = obj.parent;
+    }
+    return null;
+  }
+
+  private seeSight(id: SightId) {
+    if (id === "gun" && !this.reducedMotion) this.shake = 1;
+    this.onSight?.(id);
   }
 
   private handlePointerDown = (e: PointerEvent) => {
@@ -278,14 +309,18 @@ export class PlanetScene {
     this.pointerDown = null;
     // Only a tap counts, not the end of a drag.
     if (!start || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) return;
-    const index = this.stopUnder(e);
-    if (index !== null) this.onSelect?.(index);
+    const found = this.under(e);
+    if (!found) return;
+    if ("stop" in found) this.onSelect?.(found.stop);
+    else {
+      this.sights.poke(found.sight);
+      this.seeSight(found.sight);
+    }
   };
 
   private handlePointerMove = (e: PointerEvent) => {
     if (e.pointerType !== "mouse" || this.pointerDown) return;
-    this.renderer.domElement.style.cursor =
-      this.stopUnder(e) === null ? "" : "pointer";
+    this.renderer.domElement.style.cursor = this.under(e) ? "pointer" : "";
   };
 
   private updateLabels() {
@@ -356,6 +391,11 @@ export class PlanetScene {
     else this.controls.update(dt);
     // Riding, no cloud may drift between the camera and the bus.
     const riding = this.mode === "ride";
+    this.sights.update(dt);
+    if (this.shake > 0) {
+      this.shake = Math.max(0, this.shake - dt / SHAKE_SECONDS);
+      this.camera.position.addScaledVector(this.camera.up, Math.sin(this.shake * 40) * 0.05 * this.shake);
+    }
     this.sky.face(this.camera, riding ? this.camera.position.distanceTo(this.roadFrame.position) : 8);
     this.renderer.render(this.scene, this.camera);
     this.updateLabels();

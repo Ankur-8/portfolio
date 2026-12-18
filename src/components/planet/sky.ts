@@ -36,11 +36,18 @@ export function createAtmosphere(sunDir: THREE.Vector3): THREE.Mesh {
       }
     `,
     side: THREE.BackSide,
-    transparent: true,
     depthWrite: false,
+    // Drawn before everything else, so that summits and towers tall enough to
+    // poke through the haze are not painted over. Only materials that are not
+    // marked transparent can go first, so the usual blend is spelled out.
+    blending: THREE.CustomBlending,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
   });
-  return new THREE.Mesh(
+  const haze = new THREE.Mesh(
     new THREE.SphereGeometry(PLANET_RADIUS * 1.2, 64, 48),
     material,
   );
+  haze.renderOrder = -1;
+  return haze;
 }

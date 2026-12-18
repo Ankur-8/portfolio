@@ -67,10 +67,12 @@ export const Linkedin = (p: IconProps) => (
   </Icon>
 );
 
-export const Train = (p: IconProps) => (
+export const Bus = (p: IconProps) => (
   <Icon {...p}>
-    <rect x="5" y="3" width="14" height="13" rx="3" />
-    <path d="M5 10h14M9 16l-2 4M15 16l2 4M8.5 13h.01M15.5 13h.01" />
+    <rect x="3" y="5" width="18" height="12" rx="2.5" />
+    <path d="M3 11.5h18M9 5v6.5M15 5v6.5" />
+    <circle cx="7.5" cy="17.5" r="2" fill="currentColor" />
+    <circle cx="16.5" cy="17.5" r="2" fill="currentColor" />
   </Icon>
 );
 

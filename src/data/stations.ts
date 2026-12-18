@@ -1,4 +1,5 @@
-// The train's route: one stop for each part of the portfolio, in riding order.
+// The bus route: one stop for each part of the portfolio, in the order the bus
+// calls at them.
 // Content for each stop comes from profile.ts.
 
 import { experience, projects } from "./profile";
@@ -24,15 +25,11 @@ export type StationSection =
 export type Station = {
   id: string;
   name: string;
-  /** Shown on the split-flap board: capitals, at most BOARD_WIDTH. */
-  board: string;
   building: StationBuilding;
   /** Accent colour for the building, so neighbouring stops look different. */
   color: string;
   section: StationSection;
 };
-
-export const BOARD_WIDTH = 14;
 
 const slug = (s: string) =>
   s
@@ -40,16 +37,13 @@ const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
 
-const board = (s: string) => s.toUpperCase().slice(0, BOARD_WIDTH);
-
 const officeColors = ["#6d8fb3", "#8b7fae"];
 const workshopColors = ["#d08042", "#5f9c94", "#c4636b", "#cfa24a"];
 
 export const stations: Station[] = [
   {
     id: "home",
-    name: "Home Station",
-    board: "HOME STATION",
+    name: "Home",
     building: "home",
     color: "#c8553d",
     section: { type: "home" },
@@ -57,7 +51,6 @@ export const stations: Station[] = [
   {
     id: "about",
     name: "About me",
-    board: "ABOUT ME",
     building: "cottage",
     color: "#d98b5f",
     section: { type: "about" },
@@ -65,7 +58,6 @@ export const stations: Station[] = [
   {
     id: "education",
     name: "Education",
-    board: "EDUCATION",
     building: "school",
     color: "#6d8fb3",
     section: { type: "education" },
@@ -74,9 +66,6 @@ export const stations: Station[] = [
     (job, index): Station => ({
       id: slug(job.company),
       name: job.company.replace("UBC Campus and Community Planning", "UBC Planning"),
-      board: board(
-        job.company.replace("UBC Campus and Community Planning", "UBC Planning"),
-      ),
       building: "office",
       color: officeColors[index % officeColors.length],
       section: { type: "experience", index },
@@ -86,7 +75,6 @@ export const stations: Station[] = [
     (project, index): Station => ({
       id: slug(project.name),
       name: project.name,
-      board: board(project.name),
       building: "workshop",
       color: workshopColors[index % workshopColors.length],
       section: { type: "project", index },
@@ -95,7 +83,6 @@ export const stations: Station[] = [
   {
     id: "skills",
     name: "Skills",
-    board: "SKILLS",
     building: "observatory",
     color: "#7d8fbf",
     section: { type: "skills" },
@@ -103,7 +90,6 @@ export const stations: Station[] = [
   {
     id: "contact",
     name: "Contact",
-    board: "CONTACT",
     building: "post",
     color: "#c8553d",
     section: { type: "contact" },

@@ -80,14 +80,14 @@ function Body({ station, onExpress }: { station: Station; onExpress: () => void 
           <p className="text-lg font-semibold text-primary">{profile.name}</p>
           <p className="mt-2 leading-relaxed text-foreground/85">{profile.tagline}</p>
           <p className="mt-4 text-sm leading-relaxed text-muted">
-            Use the board, the stops along the bottom, the arrow keys or tap a
-            building to travel.
+            Use the bus stop sign, the stops along the bottom or the arrow
+            keys, or tap a building to ride there.
           </p>
           <button
             onClick={onExpress}
             className="mt-4 rounded-full border border-line px-4 py-2 text-sm transition-colors hover:border-accent hover:text-accent"
           >
-            Express: 30-second version
+            Shortcut: 30-second version
           </button>
           <Links />
         </>
@@ -179,14 +179,15 @@ function Body({ station, onExpress }: { station: Station; onExpress: () => void 
 
 export default function StationPanel({
   station,
-  platform,
+  stop,
   next,
   onContinue,
   onClose,
   onExpress,
 }: {
   station: Station;
-  platform: number;
+  /** The stop's number on the route, starting from 0 at Home. */
+  stop: number;
   next: Station | null;
   onContinue: () => void;
   onClose: () => void;
@@ -205,7 +206,7 @@ export default function StationPanel({
           {station.name}
         </h2>
         <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
-          Platform {platform}
+          Stop {stop}
         </span>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-3 sm:px-6">
@@ -218,7 +219,7 @@ export default function StationPanel({
             className="group flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:opacity-90"
           >
             <span className="truncate">
-              <span className="hidden sm:inline">Continue journey to </span>
+              <span className="hidden sm:inline">Ride on to </span>
               <span className="sm:hidden">Next: </span>
               {next.name}
             </span>
@@ -229,7 +230,7 @@ export default function StationPanel({
             onClick={onContinue}
             className="flex flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:opacity-90"
           >
-            Back to Home Station
+            Ride back home
           </button>
         )}
         <button

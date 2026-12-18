@@ -36,7 +36,7 @@ export default function Loader({ done }: { done: boolean }) {
         </svg>
       </div>
       <p className="font-mono text-sm font-bold text-primary">
-        {done ? "All aboard!" : "Laying the tracks…"}
+        {done ? "Hop on!" : "Warming up the bus…"}
       </p>
     </div>
   );

@@ -68,8 +68,8 @@ export default function Dock({
         <li>
           <button
             onClick={() => onGo(0)}
-            aria-label="Back to Home Station"
-            title="Back to Home Station"
+            aria-label="Ride back home"
+            title="Ride back home"
             className="flex h-9 w-9 items-center justify-center rounded-full text-foreground/70 transition-colors hover:bg-foreground/10 hover:text-accent sm:h-10 sm:w-10"
           >
             <Restart size={16} />

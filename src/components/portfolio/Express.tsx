@@ -8,7 +8,7 @@ import {
   projects,
   skills,
 } from "@/data/profile";
-import { Close, Github, Linkedin, Mail, Train } from "@/components/icons";
+import { Bus, Close, Github, Linkedin, Mail } from "@/components/icons";
 
 function Heading({ children }: { children: React.ReactNode }) {
   return (
@@ -60,7 +60,7 @@ export default function Express({
       <div className="mx-auto max-w-3xl px-5 pb-20 pt-6 sm:px-8">
         <div className="sticky top-0 z-10 -mx-5 mb-6 flex items-center justify-between border-b border-line bg-background/95 px-5 py-3 sm:-mx-8 sm:px-8">
           <p className="font-mono text-xs uppercase tracking-[0.25em] text-muted">
-            Express · 30 seconds
+            Shortcut · 30 seconds
           </p>
           <div className="flex gap-2">
             {onRide && (
@@ -68,14 +68,14 @@ export default function Express({
                 onClick={onRide}
                 className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition hover:opacity-90"
               >
-                <Train size={16} /> Ride the train
+                <Bus size={16} /> Take the bus
               </button>
             )}
             {onClose && (
               <button
                 ref={closeRef}
                 onClick={onClose}
-                aria-label="Close express version"
+                aria-label="Close shortcut version"
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-line transition-colors hover:border-accent hover:text-accent"
               >
                 <Close size={16} />

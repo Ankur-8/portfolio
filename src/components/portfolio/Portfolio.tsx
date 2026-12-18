@@ -6,9 +6,9 @@ import { stations } from "@/data/stations";
 import Planet from "@/components/planet/Planet";
 import type { PlanetScene } from "@/components/planet/scene";
 import { ArrowRight, Github, Linkedin, Mail } from "@/components/icons";
-import DepartureBoard from "./DepartureBoard";
-import Express from "./Express";
+import BusStopSign from "./BusStopSign";
 import Dock from "./Dock";
+import Express from "./Express";
 import Loader from "./Loader";
 import StationPanel from "./StationPanel";
 
@@ -26,9 +26,9 @@ function stationFromHash(): number | null {
 export default function Portfolio() {
   const [planet, setPlanet] = useState<PlanetScene | null>(null);
   const [mode, setMode] = useState<Mode>("intro");
-  /** The stop the train is at or heading for. */
+  /** The stop the bus is at or heading for. */
   const [target, setTarget] = useState(0);
-  /** The stop the train is standing at, or null while it moves. */
+  /** The stop the bus is waiting at, or null while it drives. */
   const [arrived, setArrived] = useState<number | null>(null);
   const [express, setExpress] = useState(false);
   /** True when the browser can't draw the planet. */
@@ -148,7 +148,7 @@ export default function Portfolio() {
         />
       </div>
 
-      {/* Station name tags, positioned every frame by the scene. */}
+      {/* Stop name tags, positioned every frame by the scene. */}
       <div className="pointer-events-none absolute inset-0 overflow-clip" aria-hidden="true">
         {stations.map((station, i) => (
           <button
@@ -177,9 +177,9 @@ export default function Portfolio() {
       {mode === "ride" && (
         <>
           <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-3 sm:top-4">
-            <DepartureBoard
-              now={atStop ? atStop.board : "EN ROUTE"}
-              next={stations[atStop ? wrap(arrived! + 1) : target].board}
+            <BusStopSign
+              now={atStop ? atStop.name : "On the road"}
+              next={stations[atStop ? wrap(arrived! + 1) : target].name}
               onPrev={() => go(wrap(target - 1))}
               onNext={() => go(wrap(target + 1))}
             />
@@ -192,7 +192,7 @@ export default function Portfolio() {
             >
               <StationPanel
                 station={atStop}
-                platform={arrived!}
+                stop={arrived!}
                 next={arrived! + 1 < stations.length ? stations[arrived! + 1] : null}
                 onContinue={() => go(wrap(arrived! + 1))}
                 onClose={close}
@@ -275,7 +275,7 @@ function Monogram() {
         {initials}
       </span>
       <span className="absolute bottom-4 right-4 rounded-sm border border-line bg-surface-solid px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
-        Platform 0
+        Stop 0
       </span>
     </div>
   );
@@ -324,14 +324,14 @@ function Hero({ onRide, onExpress }: { onRide: () => void; onExpress: () => void
               onClick={onRide}
               className="group flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 font-semibold text-on-primary shadow-[3px_3px_0_var(--accent)] transition hover:-translate-y-px hover:shadow-[4px_4px_0_var(--accent)]"
             >
-              Ride the train
+              Take the bus
               <ArrowRight size={18} className="transition-transform group-hover:translate-x-0.5" />
             </button>
             <button
               onClick={onExpress}
               className="rounded-full border border-line px-6 py-3 text-sm font-medium text-foreground/90 transition-colors hover:border-accent hover:text-accent"
             >
-              Express: 30-second version
+              Shortcut: 30-second version
             </button>
           </div>
         </div>

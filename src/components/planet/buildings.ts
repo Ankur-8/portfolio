@@ -1,32 +1,27 @@
 import * as THREE from "three";
 import type { StationBuilding } from "@/data/stations";
+import { paperMaterial } from "./paper";
 
-// Small low-poly buildings, one kind per type of stop. Each is modelled with
+// Small card-model buildings, one kind per type of stop. Each is modelled with
 // its front door facing +Z and its base on y = 0. A plinth reaches below the
 // ground so the building never floats on uneven terrain.
 
 const cache = new Map<string, THREE.MeshStandardMaterial>();
-function mat(color: string, emissive?: string) {
-  const key = `${color}|${emissive ?? ""}`;
-  let m = cache.get(key);
+function mat(color: string) {
+  let m = cache.get(color);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({
-      color,
-      roughness: 0.75,
-      flatShading: true,
-      ...(emissive ? { emissive, emissiveIntensity: 1.3 } : {}),
-    });
-    cache.set(key, m);
+    m = paperMaterial({ color });
+    cache.set(color, m);
   }
   return m;
 }
 
-const WALL = "#f0dcb8";
-const TIMBER = "#7a4a2e";
-const DARK = "#3a3346";
-const GLASS = "#ffd77a";
-const GLOW = "#ffbf47";
-const STONE = "#b9ab98";
+const WALL = "#f5e8cf";
+const TIMBER = "#8c5e3f";
+const DARK = "#4b4f5e";
+/** Daylit windows: pale sky-blue card instead of lit glass. */
+const GLASS = "#b9d5e0";
+const STONE = "#d2c6ae";
 
 function add(
   g: THREE.Object3D,
@@ -95,7 +90,7 @@ function windowsRow(
 ) {
   const step = width / count;
   for (let i = 0; i < count; i++) {
-    block(g, size, size * 1.2, 0.04, mat(GLASS, GLOW), -width / 2 + step * (i + 0.5), y, z);
+    block(g, size, size * 1.2, 0.04, mat(GLASS), -width / 2 + step * (i + 0.5), y, z);
   }
 }
 
@@ -105,18 +100,19 @@ function plinth(g: THREE.Object3D, w: number, d: number) {
 
 function lamp(g: THREE.Object3D, x: number, z: number) {
   add(g, new THREE.CylinderGeometry(0.03, 0.04, 0.9, 6), mat(DARK), x, 0.45, z);
-  add(g, box(0.12, 0.14, 0.12), mat("#fff1c2", GLOW), x, 0.95, z);
+  add(g, box(0.12, 0.14, 0.12), mat("#fff4cf"), x, 0.95, z);
 }
 
-function station(color: string) {
+/** The starting point: a little station with a sign and a flag. */
+function home(color: string) {
   const g = new THREE.Group();
   plinth(g, 1.9, 1.3);
-  block(g, 1.5, 0.95, 0.9, mat("#e9965a"), 0, 0.1, 0);
+  block(g, 1.5, 0.95, 0.9, mat("#e8a273"), 0, 0.1, 0);
   block(g, 1.52, 0.12, 0.92, mat(TIMBER), 0, 0.1, 0);
   block(g, 0.3, 0.55, 0.04, mat(TIMBER), 0, 0.22, 0.46);
   windowsRow(g, 2, 1.1, 0.45, 0.46, 0.22);
   gable(g, 1.9, 0.5, 1.4, mat(color), 1.05);
-  // Sign board over the platform.
+  // Sign board over the door.
   block(g, 0.9, 0.26, 0.06, mat("#f4e6c8"), 0, 1.6, 0.25);
   add(g, box(0.05, 0.5, 0.05), mat(DARK), -0.4, 1.45, 0.25);
   add(g, box(0.05, 0.5, 0.05), mat(DARK), 0.4, 1.45, 0.25);
@@ -134,7 +130,7 @@ function cottage(color: string) {
   // Half-timbering.
   block(g, 0.08, 0.85, 0.04, mat(TIMBER), -0.3, 0.1, 0.51);
   block(g, 0.26, 0.46, 0.04, mat(TIMBER), 0.2, 0.1, 0.51);
-  block(g, 0.22, 0.2, 0.04, mat(GLASS, GLOW), -0.28, 0.5, 0.52);
+  block(g, 0.22, 0.2, 0.04, mat(GLASS), -0.28, 0.5, 0.52);
   gable(g, 1.45, 0.6, 1.3, mat(color), 0.95);
   block(g, 0.18, 0.5, 0.18, mat("#8b5a44"), 0.38, 1.2, -0.2);
   // Flower box.
@@ -180,7 +176,7 @@ function workshop(color: string) {
   // Roller door and a lit side window.
   block(g, 0.6, 0.55, 0.04, mat(color), -0.2, 0.1, 0.51);
   for (let i = 0; i < 4; i++) block(g, 0.6, 0.02, 0.05, mat(DARK), -0.2, 0.18 + i * 0.12, 0.52);
-  block(g, 0.26, 0.22, 0.04, mat(GLASS, GLOW), 0.42, 0.45, 0.51);
+  block(g, 0.26, 0.22, 0.04, mat(GLASS), 0.42, 0.45, 0.51);
   // Saw-tooth factory roof.
   for (let i = 0; i < 3; i++) {
     gable(g, 1.04, 0.35, 0.47, mat(color), 0.9, -0.47 + i * 0.47).rotation.y =
@@ -200,7 +196,7 @@ function observatory(color: string) {
   add(g, new THREE.SphereGeometry(0.62, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(color), 0, 1, 0);
   // Open slit and telescope.
   block(g, 0.2, 0.5, 0.5, mat(DARK), 0, 1.05, 0.3);
-  const scope = add(g, new THREE.CylinderGeometry(0.07, 0.09, 0.7, 8), mat("#e0b04d"), 0, 1.45, 0.35);
+  const scope = add(g, new THREE.CylinderGeometry(0.07, 0.09, 0.7, 8), mat("#d6a548"), 0, 1.45, 0.35);
   scope.rotation.x = 0.7;
   block(g, 0.22, 0.4, 0.04, mat(TIMBER), 0, 0.1, 0.66);
   windowsRow(g, 1, 0.2, 0.55, 0.62);
@@ -214,7 +210,7 @@ function post(color: string) {
   block(g, 1.22, 0.18, 0.92, mat(color), 0, 0.82, 0);
   gable(g, 1.4, 0.45, 1.15, mat(DARK), 1);
   block(g, 0.3, 0.5, 0.04, mat(TIMBER), 0.25, 0.1, 0.46);
-  block(g, 0.3, 0.22, 0.04, mat(GLASS, GLOW), -0.28, 0.4, 0.46);
+  block(g, 0.3, 0.22, 0.04, mat(GLASS), -0.28, 0.4, 0.46);
   // Post box.
   add(g, new THREE.CylinderGeometry(0.11, 0.11, 0.5, 10), mat(color), -0.75, 0.25, 0.4);
   add(g, new THREE.SphereGeometry(0.11, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(color), -0.75, 0.5, 0.4);
@@ -223,7 +219,7 @@ function post(color: string) {
 }
 
 const builders: Record<StationBuilding, (color: string) => THREE.Group> = {
-  station,
+  home,
   cottage,
   school,
   office,

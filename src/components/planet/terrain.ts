@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { createNoise3D, fbm, mulberry32 } from "./noise";
+import { paperMaterial } from "./paper";
 
 export const PLANET_RADIUS = 10;
 export const LAND_AMP = 1.35;
@@ -23,16 +24,18 @@ type Options = {
   flatten?: (dir: THREE.Vector3) => number;
 };
 
+// Muted card-stock colours rather than saturated ones, so the planet reads
+// as a paper model.
 const PALETTE = {
-  deep: new THREE.Color("#2b6496"),
-  water: new THREE.Color("#3a93b5"),
-  shallow: new THREE.Color("#63c2c0"),
-  sand: new THREE.Color("#ecc98d"),
-  grass: new THREE.Color("#86c44f"),
-  meadow: new THREE.Color("#6cae3f"),
-  forest: new THREE.Color("#4c8c39"),
-  rock: new THREE.Color("#6f7552"),
-  snow: new THREE.Color("#f1ebe1"),
+  deep: new THREE.Color("#5a8db0"),
+  water: new THREE.Color("#79abc6"),
+  shallow: new THREE.Color("#a6d0d2"),
+  sand: new THREE.Color("#ecd9a9"),
+  grass: new THREE.Color("#aac57c"),
+  meadow: new THREE.Color("#95b868"),
+  forest: new THREE.Color("#749d58"),
+  rock: new THREE.Color("#ab9d85"),
+  snow: new THREE.Color("#faf4e6"),
 };
 
 function colorFor(h: number, jitter: number, out: THREE.Color) {
@@ -118,12 +121,7 @@ export function createTerrain({
 
   const mesh = new THREE.Mesh(
     flat,
-    new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      flatShading: true,
-      roughness: 0.92,
-      metalness: 0,
-    }),
+    paperMaterial({ vertexColors: true }),
   );
   mesh.receiveShadow = true;
 

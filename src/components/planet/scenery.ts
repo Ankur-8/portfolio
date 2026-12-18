@@ -1,8 +1,12 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mulberry32 } from "./noise";
+import { paperMaterial } from "./paper";
 import { PLANET_RADIUS, type Terrain } from "./terrain";
 
 const Y = new THREE.Vector3(0, 1, 0);
+/** Thickness of the card the cut-outs are made from. */
+const CARD = 0.03;
 
 function randomDir(rand: () => number, out = new THREE.Vector3()) {
   // Uniform on the sphere.
@@ -12,7 +16,54 @@ function randomDir(rand: () => number, out = new THREE.Vector3()) {
   return out.set(r * Math.cos(t), z, r * Math.sin(t));
 }
 
-/** Pines and round trees on dry land, kept clear of the railway and stations. */
+function card(shape: THREE.Shape, depth = CARD) {
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+  geometry.translate(0, 0, -depth / 2);
+  return geometry;
+}
+
+/** Two copies of a flat cut-out slotted together at right angles, like a card stand-up. */
+function crossed(shape: THREE.Shape) {
+  const a = card(shape);
+  const b = a.clone().rotateY(Math.PI / 2);
+  const merged = mergeGeometries([a, b])!;
+  a.dispose();
+  b.dispose();
+  return merged;
+}
+
+function shapeFrom(points: [number, number][]) {
+  return new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+}
+
+/** A three-tier fir, cut from one sheet. */
+function pineShape() {
+  const right: [number, number][] = [
+    [0.3, 0.18],
+    [0.12, 0.42],
+    [0.24, 0.42],
+    [0.08, 0.66],
+    [0.17, 0.66],
+    [0, 0.98],
+  ];
+  const left = right
+    .slice(0, -1)
+    .reverse()
+    .map(([x, y]): [number, number] => [-x, y]);
+  return shapeFrom([...right, ...left]);
+}
+
+/** A round lollipop tree top. */
+function roundShape() {
+  const points: [number, number][] = [];
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2;
+    points.push([Math.cos(a) * 0.3, 0.52 + Math.sin(a) * 0.3]);
+  }
+  return shapeFrom(points);
+}
+
+/** Card cut-out trees on dry land, kept clear of the road and stops. */
 export function createTrees(
   terrain: Terrain,
   keepClear: (dir: THREE.Vector3) => boolean,
@@ -33,28 +84,36 @@ export function createTrees(
   const pines = spots.filter((s) => s.pine);
   const rounds = spots.filter((s) => !s.pine);
 
-  const trunk = new THREE.MeshStandardMaterial({ color: "#7a4e33", flatShading: true });
-  const leaves = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.85 });
+  const trunk = paperMaterial({ color: "#8f6143" });
+  const leaves = paperMaterial();
 
   const trunks = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.05, 0.07, 0.34, 5).translate(0, 0.17, 0),
+    crossed(
+      shapeFrom([
+        [-0.035, 0],
+        [0.035, 0],
+        [0.035, 0.32],
+        [-0.035, 0.32],
+      ]),
+    ),
     trunk,
     spots.length,
   );
-  const pineTops = new THREE.InstancedMesh(
-    new THREE.ConeGeometry(0.26, 0.8, 6).translate(0, 0.65, 0),
-    leaves,
-    pines.length,
-  );
-  const roundTops = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(0.3, 0).translate(0, 0.5, 0),
-    leaves,
-    rounds.length,
-  );
+  const pineTops = new THREE.InstancedMesh(crossed(pineShape()), leaves, pines.length);
+  const roundTops = new THREE.InstancedMesh(crossed(roundShape()), leaves, rounds.length);
 
-  const greens = ["#3f8a3c", "#4f9a3f", "#5fa845", "#2f7a3a", "#6db04a"].map(
-    (c) => new THREE.Color(c),
-  );
+  // Mostly greens, with the odd mustard or rust tree for some autumn colour.
+  const greens = [
+    "#6f9a55",
+    "#7fa862",
+    "#5f8d4e",
+    "#8fb36c",
+    "#6f9a55",
+    "#7fa862",
+    "#a3bd73",
+    "#d1a04e",
+    "#c47a4a",
+  ].map((c) => new THREE.Color(c));
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const spin = new THREE.Quaternion();
@@ -93,75 +152,96 @@ export function createTrees(
   return group;
 }
 
-type Drifter = { obj: THREE.Object3D; axis: THREE.Vector3; speed: number; spin: number };
+/** A flat-bottomed cloud outline: the top edge of a few overlapping circles. */
+function cloudShape(rand: () => number) {
+  const count = 3 + Math.floor(rand() * 2);
+  const bumps = Array.from({ length: count }, (_, i) => ({
+    x: -0.6 + (1.2 * i) / (count - 1) + (rand() - 0.5) * 0.15,
+    y: 0.1 + rand() * 0.15,
+    r: 0.28 + rand() * 0.2,
+  }));
+  const width = 0.95;
+  const top = (x: number) => {
+    let y = 0;
+    for (const b of bumps) {
+      const dx = x - b.x;
+      if (Math.abs(dx) < b.r) y = Math.max(y, b.y + Math.sqrt(b.r * b.r - dx * dx));
+    }
+    return y;
+  };
+  const points: [number, number][] = [[-width, 0]];
+  points.push([width, 0]);
+  for (let i = 0; i <= 28; i++) {
+    const x = width - (2 * width * i) / 28;
+    points.push([x, top(x)]);
+  }
+  return shapeFrom(points);
+}
 
-/** Low-poly clouds circling the planet and rocks drifting further out. */
+type Cloud = {
+  pivot: THREE.Object3D;
+  card: THREE.Object3D;
+  size: number;
+  axis: THREE.Vector3;
+  speed: number;
+};
+
+const cloudPos = new THREE.Vector3();
+const pivotTurn = new THREE.Quaternion();
+
+/** Paper cut-out clouds drifting round the planet, always turned toward the viewer. */
 export class Sky {
   readonly group = new THREE.Group();
-  private readonly drifters: Drifter[] = [];
+  private readonly clouds: Cloud[] = [];
 
   constructor(seed = 33) {
     const rand = mulberry32(seed);
-
-    const cloudMat = new THREE.MeshStandardMaterial({
-      color: "#f6f0fa",
-      flatShading: true,
-      roughness: 1,
-      transparent: true,
-      opacity: 0.95,
+    // Clouds turn to face the viewer, which is often away from the sun, so a
+    // little self-light keeps them white instead of grey.
+    const material = paperMaterial({
+      color: "#fffcf4",
+      emissive: "#fffaf0",
+      emissiveIntensity: 0.55,
     });
-    const puff = new THREE.IcosahedronGeometry(1, 0);
+
     for (let c = 0; c < 14; c++) {
       const pivot = new THREE.Group();
-      const cloud = new THREE.Group();
-      const parts = 3 + Math.floor(rand() * 3);
-      for (let i = 0; i < parts; i++) {
-        const mesh = new THREE.Mesh(puff, cloudMat);
-        const r = 0.35 + rand() * 0.35;
-        mesh.scale.set(r * 1.2, r, r);
-        mesh.position.set((i - parts / 2) * 0.45, rand() * 0.2, (rand() - 0.5) * 0.4);
-        mesh.castShadow = true;
-        cloud.add(mesh);
-      }
+      const geometry = card(cloudShape(rand), 0.07);
+      const cloud = new THREE.Mesh(geometry, material);
+      const size = 0.8 + rand() * 0.6;
+      cloud.scale.setScalar(size);
       const dir = randomDir(rand);
       cloud.position.copy(dir).multiplyScalar(PLANET_RADIUS + 3 + rand() * 1.6);
-      cloud.quaternion.setFromUnitVectors(Y, dir);
       pivot.add(cloud);
       this.group.add(pivot);
-      this.drifters.push({
-        obj: pivot,
+      this.clouds.push({
+        pivot,
+        card: cloud,
+        size,
         axis: randomDir(rand),
         speed: 0.015 + rand() * 0.02,
-        spin: 0,
-      });
-    }
-
-    const rockMat = new THREE.MeshStandardMaterial({
-      color: "#c9bfd8",
-      flatShading: true,
-      roughness: 0.9,
-    });
-    for (let a = 0; a < 18; a++) {
-      const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), rockMat);
-      const size = 0.25 + rand() * 0.55;
-      rock.scale.set(size * (0.8 + rand() * 0.5), size, size * (0.8 + rand() * 0.5));
-      const dir = randomDir(rand);
-      rock.position.copy(dir).multiplyScalar(18 + rand() * 14);
-      rock.rotation.set(rand() * 6, rand() * 6, rand() * 6);
-      this.group.add(rock);
-      this.drifters.push({
-        obj: rock,
-        axis: randomDir(rand),
-        speed: 0,
-        spin: 0.05 + rand() * 0.15,
       });
     }
   }
 
   update(dt: number) {
-    for (const d of this.drifters) {
-      if (d.speed) d.obj.rotateOnAxis(d.axis, d.speed * dt);
-      if (d.spin) d.obj.rotateOnAxis(d.axis, d.spin * dt);
+    for (const c of this.clouds) c.pivot.rotateOnAxis(c.axis, c.speed * dt);
+  }
+
+  /**
+   * Turn every cloud's face to the camera, like a stage flat, and shrink
+   * away any the camera is about to fly through so they never fill the view.
+   */
+  face(camera: THREE.Camera) {
+    for (const c of this.clouds) {
+      c.card.getWorldPosition(cloudPos);
+      const near = THREE.MathUtils.smoothstep(cloudPos.distanceTo(camera.position), 3, 8);
+      c.card.scale.setScalar(Math.max(c.size * near, 1e-3));
+      c.card.visible = near > 0.01;
+      // Turn exactly as the camera is turned, so every cloud lies flat to the
+      // screen with its flat base level, wherever it is in view.
+      c.pivot.getWorldQuaternion(pivotTurn).invert();
+      c.card.quaternion.copy(pivotTurn).multiply(camera.quaternion);
     }
   }
 }

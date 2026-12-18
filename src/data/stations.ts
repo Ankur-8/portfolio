@@ -4,7 +4,7 @@
 import { experience, projects } from "./profile";
 
 export type StationBuilding =
-  | "station"
+  | "home"
   | "cottage"
   | "school"
   | "office"
@@ -42,16 +42,16 @@ const slug = (s: string) =>
 
 const board = (s: string) => s.toUpperCase().slice(0, BOARD_WIDTH);
 
-const officeColors = ["#5b7fd6", "#8e6ad1"];
-const workshopColors = ["#e07a4f", "#4fa3a5", "#d65b78", "#c9a43c"];
+const officeColors = ["#6d8fb3", "#8b7fae"];
+const workshopColors = ["#d08042", "#5f9c94", "#c4636b", "#cfa24a"];
 
 export const stations: Station[] = [
   {
     id: "home",
     name: "Home Station",
     board: "HOME STATION",
-    building: "station",
-    color: "#d2543f",
+    building: "home",
+    color: "#c8553d",
     section: { type: "home" },
   },
   {
@@ -59,7 +59,7 @@ export const stations: Station[] = [
     name: "About me",
     board: "ABOUT ME",
     building: "cottage",
-    color: "#c9573e",
+    color: "#d98b5f",
     section: { type: "about" },
   },
   {
@@ -67,7 +67,7 @@ export const stations: Station[] = [
     name: "Education",
     board: "EDUCATION",
     building: "school",
-    color: "#c0453a",
+    color: "#6d8fb3",
     section: { type: "education" },
   },
   ...experience.map(
@@ -97,7 +97,7 @@ export const stations: Station[] = [
     name: "Skills",
     board: "SKILLS",
     building: "observatory",
-    color: "#7a6bd6",
+    color: "#7d8fbf",
     section: { type: "skills" },
   },
   {
@@ -105,7 +105,7 @@ export const stations: Station[] = [
     name: "Contact",
     board: "CONTACT",
     building: "post",
-    color: "#d24a5c",
+    color: "#c8553d",
     section: { type: "contact" },
   },
 ];

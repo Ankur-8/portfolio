@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { stations } from "@/data/stations";
 import { createTrees, Sky } from "./scenery";
-import { createAtmosphere, createStars } from "./sky";
+import { createAtmosphere } from "./sky";
 import { buildStops, layoutStops, stationFlatten, type Stop } from "./stops";
 import { createTerrain } from "./terrain";
 import { Railway, type Frame } from "./track";
@@ -47,7 +47,6 @@ export class PlanetScene {
   readonly stops: Stop[];
 
   private readonly timer = new THREE.Timer();
-  private readonly stars: THREE.Points;
   private readonly sky: Sky;
   private readonly reducedMotion: boolean;
   private frame = 0;
@@ -85,8 +84,9 @@ export class PlanetScene {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setClearColor(0x000000, 0);
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    // Neutral keeps the paper colours true instead of washing them toward orange.
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -133,8 +133,6 @@ export class PlanetScene {
     this.scene.add(this.world);
 
     this.scene.add(createAtmosphere(SUN_DIR));
-    this.stars = createStars();
-    this.scene.add(this.stars);
 
     this.timer.connect(document);
 
@@ -252,9 +250,10 @@ export class PlanetScene {
   }
 
   private addLights() {
-    this.scene.add(new THREE.HemisphereLight("#ffe1bf", "#3b2552", 1.35));
+    // Bright, even daylight: a pale blue sky above and warm card-coloured bounce below.
+    this.scene.add(new THREE.HemisphereLight("#e6f3ff", "#dccaa5", 1.7));
 
-    const sun = new THREE.DirectionalLight("#ffe6c4", 2.4);
+    const sun = new THREE.DirectionalLight("#fff4e0", 2.3);
     sun.position.copy(SUN_DIR).multiplyScalar(40);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -266,10 +265,10 @@ export class PlanetScene {
     sun.shadow.bias = -0.0008;
     this.scene.add(sun);
 
-    // A pink back light so the dark side keeps a glowing edge.
-    const rim = new THREE.DirectionalLight("#ff7fb0", 1.1);
-    rim.position.set(30, -6, -30);
-    this.scene.add(rim);
+    // Soft skylight from the far side so the shaded half isn't dark.
+    const fill = new THREE.DirectionalLight("#d6e7ff", 0.7);
+    fill.position.copy(SUN_DIR).multiplyScalar(-40);
+    this.scene.add(fill);
   }
 
   resize(width: number, height: number) {
@@ -290,14 +289,12 @@ export class PlanetScene {
   }
 
   private tick(dt: number) {
-    if (!this.reducedMotion) {
-      this.stars.rotation.y += dt * 0.004;
-      this.sky.update(dt);
-    }
+    if (!this.reducedMotion) this.sky.update(dt);
     this.moveTrain(dt);
     if (this.mode === "ride") this.followTrain(dt);
     else if (this.returning > 0) this.returnToOrbit(dt);
     else this.controls.update(dt);
+    this.sky.face(this.camera);
     this.renderer.render(this.scene, this.camera);
     this.updateLabels();
   }

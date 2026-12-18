@@ -1,0 +1,81 @@
+"use client";
+
+import type { Station, StationSection } from "@/data/stations";
+import {
+  Briefcase,
+  Home,
+  Mail,
+  Restart,
+  School,
+  Telescope,
+  User,
+  Wrench,
+} from "@/components/icons";
+
+const icons: Record<StationSection["type"], typeof Home> = {
+  home: Home,
+  about: User,
+  education: School,
+  experience: Briefcase,
+  project: Wrench,
+  skills: Telescope,
+  contact: Mail,
+};
+
+/** One button per stop along the bottom of the screen. */
+export default function Dock({
+  stations,
+  current,
+  visited,
+  onGo,
+}: {
+  stations: Station[];
+  current: number;
+  visited: Set<number>;
+  onGo: (index: number) => void;
+}) {
+  return (
+    <nav
+      aria-label="Stops"
+      className="glass pointer-events-auto max-w-full overflow-x-auto rounded-full p-1.5 [scrollbar-width:none]"
+    >
+      <ol className="flex items-center gap-1">
+        {stations.map((station, i) => {
+          const Icon = icons[station.section.type];
+          const active = i === current;
+          return (
+            <li key={station.id}>
+              <button
+                onClick={() => onGo(i)}
+                aria-label={station.name}
+                aria-current={active ? "step" : undefined}
+                title={station.name}
+                className={`relative flex h-9 w-9 items-center justify-center rounded-full transition-colors sm:h-10 sm:w-10 ${
+                  active
+                    ? "bg-accent-soft text-accent-contrast"
+                    : "text-foreground/80 hover:bg-white/10 hover:text-accent"
+                }`}
+              >
+                <Icon size={17} />
+                {visited.has(i) && !active && (
+                  <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" />
+                )}
+              </button>
+            </li>
+          );
+        })}
+        <li aria-hidden="true" className="mx-1 h-6 w-px bg-line" />
+        <li>
+          <button
+            onClick={() => onGo(0)}
+            aria-label="Back to Home Station"
+            title="Back to Home Station"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-foreground/70 transition-colors hover:bg-white/10 hover:text-accent sm:h-10 sm:w-10"
+          >
+            <Restart size={16} />
+          </button>
+        </li>
+      </ol>
+    </nav>
+  );
+}

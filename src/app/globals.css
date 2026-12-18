@@ -1,49 +1,84 @@
 @import "tailwindcss";
 
+/* Dusk-over-a-tiny-planet palette. The page is dark only: the 3D scene is lit
+   for a night sky, so a light theme would fight it. */
 :root {
-  --background: #fafaf9;
-  --surface: #ffffff;
-  --foreground: #1c1917;
-  --muted: #57534e;
-  --line: #e7e5e4;
-  --accent: #0f766e;
-  --accent-contrast: #ffffff;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0c0a09;
-    --surface: #161412;
-    --foreground: #f5f5f4;
-    --muted: #a8a29e;
-    --line: #292524;
-    --accent: #2dd4bf;
-    --accent-contrast: #042f2e;
-  }
+  --background: #1a1226;
+  --surface: rgba(28, 20, 44, 0.72);
+  --surface-solid: #221833;
+  --foreground: #f3e9d2;
+  --muted: #b9abc9;
+  --line: rgba(243, 233, 210, 0.16);
+  --accent: #f2c14e;
+  --accent-soft: #f3e3c3;
+  --accent-contrast: #24183a;
+  --glow: #e0679a;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-surface-solid: var(--surface-solid);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
   --color-accent-contrast: var(--accent-contrast);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-glow: var(--glow);
+  --font-sans: var(--font-jakarta);
+  --font-display: var(--font-grotesk);
+  --font-mono: var(--font-jetbrains);
 }
 
 html {
+  color-scheme: dark;
   scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
+  background:
+    radial-gradient(120% 80% at 50% 110%, #4a2347 0%, transparent 60%),
+    radial-gradient(90% 60% at 80% 0%, #2c1d4a 0%, transparent 70%),
+    var(--background);
   color: var(--foreground);
 }
 
 ::selection {
   background: var(--accent);
   color: var(--accent-contrast);
+}
+
+/* Frosted panel used by every overlay on top of the scene. */
+.glass {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow:
+    0 20px 60px -20px rgba(8, 4, 20, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

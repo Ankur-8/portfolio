@@ -1,0 +1,400 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { stations } from "@/data/stations";
+import { createTrees, Sky } from "./scenery";
+import { createAtmosphere, createStars } from "./sky";
+import { buildStops, layoutStops, stationFlatten, type Stop } from "./stops";
+import { createTerrain } from "./terrain";
+import { Railway, type Frame } from "./track";
+import { Train } from "./train";
+
+export type SceneOptions = {
+  reducedMotion: boolean;
+};
+
+export type SceneMode = "orbit" | "ride";
+/** Where the page's details panel covers the scene, so the camera can frame around it. */
+export type PanelSide = "right" | "bottom";
+
+type Trip = {
+  from: number;
+  delta: number;
+  t: number;
+  duration: number;
+  index: number;
+};
+
+const ORBIT_DISTANCE = 36;
+const easeInOut = (t: number) =>
+  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+const SUN_DIR = new THREE.Vector3(-0.6, 0.7, 0.55).normalize();
+
+/**
+ * Owns the WebGL renderer, camera and everything on the planet. React only
+ * creates it, forwards size changes and disposes it.
+ */
+export class PlanetScene {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 1000);
+  readonly controls: OrbitControls;
+  /** Everything that sits on the planet and turns with it. */
+  readonly world = new THREE.Group();
+
+  readonly railway = new Railway();
+  readonly train: Train;
+  readonly stops: Stop[];
+
+  private readonly timer = new THREE.Timer();
+  private readonly stars: THREE.Points;
+  private readonly sky: Sky;
+  private readonly reducedMotion: boolean;
+  private frame = 0;
+  private labels: (HTMLElement | null)[] = [];
+  private readonly raycaster = new THREE.Raycaster();
+  private pointerDown: { x: number; y: number } | null = null;
+  private readonly tmp = new THREE.Vector3();
+  private readonly toCamera = new THREE.Vector3();
+
+  private mode: SceneMode = "orbit";
+  private panel: PanelSide = "right";
+  private trip: Trip | null = null;
+  private current = -1;
+  /** Seconds left of the glide back out to orbit. */
+  private returning = 0;
+  private readonly look = new THREE.Vector3();
+  private readonly goalPos = new THREE.Vector3();
+  private readonly goalLook = new THREE.Vector3();
+  private readonly goalUp = new THREE.Vector3();
+  private readonly railFrame: Frame;
+
+  /** Called when someone clicks a station's building. */
+  onSelect?: (index: number) => void;
+  /** Called when the train pulls in at a stop. */
+  onArrive?: (index: number) => void;
+
+  constructor(canvas: HTMLCanvasElement, { reducedMotion }: SceneOptions) {
+    this.reducedMotion = reducedMotion;
+
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true,
+      powerPreference: "high-performance",
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    this.camera.position.set(0, 6, 36);
+
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enableDamping = true;
+    this.controls.enablePan = false;
+    this.controls.minDistance = 18;
+    this.controls.maxDistance = 55;
+    this.controls.autoRotate = !reducedMotion;
+    this.controls.autoRotateSpeed = 0.35;
+
+    this.addLights();
+
+    const layout = layoutStops(this.railway, stations.length);
+    const nearStation = stationFlatten(layout.map((l) => l.padDir));
+    const flatten = (dir: THREE.Vector3) =>
+      Math.max(this.railway.flattenAt(dir), nearStation(dir));
+
+    const terrain = createTerrain({ flatten });
+    this.world.add(terrain.mesh);
+    this.world.add(this.railway.buildMesh());
+
+    this.stops = buildStops(this.railway, stations, layout);
+    for (const stop of this.stops) this.world.add(stop.group);
+
+    this.world.add(createTrees(terrain, (dir) => flatten(dir) > 0.01));
+    this.sky = new Sky();
+    this.world.add(this.sky.group);
+
+    this.railFrame = this.railway.frameAt(0);
+    this.train = new Train(this.railway);
+    this.train.u = this.stops[0].u;
+    this.world.add(this.train.group);
+
+    // Open on the side of the planet with Home Station, seen from a little above.
+    this.camera.position
+      .copy(this.stops[0].anchor)
+      .normalize()
+      .add(new THREE.Vector3(0, 0.35, 0))
+      .normalize()
+      .multiplyScalar(ORBIT_DISTANCE);
+    this.scene.add(this.world);
+
+    this.scene.add(createAtmosphere(SUN_DIR));
+    this.stars = createStars();
+    this.scene.add(this.stars);
+
+    this.timer.connect(document);
+
+    canvas.addEventListener("pointerdown", this.handlePointerDown);
+    canvas.addEventListener("pointerup", this.handlePointerUp);
+    canvas.addEventListener("pointermove", this.handlePointerMove);
+  }
+
+  setMode(mode: SceneMode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    if (mode === "ride") {
+      this.controls.enabled = false;
+      this.controls.autoRotate = false;
+      this.look.copy(this.controls.target);
+      this.returning = 0;
+    } else {
+      this.trip = null;
+      this.current = -1;
+      this.returning = this.reducedMotion ? 0.001 : 1.8;
+    }
+  }
+
+  setPanelSide(panel: PanelSide) {
+    this.panel = panel;
+  }
+
+  /** Send the train to a stop by the shorter way round. */
+  goTo(index: number) {
+    const stop = this.stops[index];
+    if (!stop) return;
+    if (this.trip?.index === index) return;
+    const delta = Railway.delta(this.train.u, stop.u);
+    const distance = Math.abs(delta) * this.railway.length;
+    if (this.reducedMotion || distance < 0.05) {
+      this.train.u = stop.u;
+      this.trip = null;
+      this.arrive(index);
+      return;
+    }
+    this.trip = {
+      from: this.train.u,
+      delta,
+      t: 0,
+      duration: THREE.MathUtils.clamp(distance / 7, 1.4, 5),
+      index,
+    };
+    this.current = -1;
+  }
+
+  private arrive(index: number) {
+    this.current = index;
+    this.onArrive?.(index);
+  }
+
+  /** HTML elements to pin above each station, in station order. */
+  setLabels(labels: (HTMLElement | null)[]) {
+    this.labels = labels;
+  }
+
+  private stopUnder(e: PointerEvent): number | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hit = this.raycaster.intersectObjects(
+      this.stops.map((s) => s.group),
+      true,
+    )[0];
+    let obj: THREE.Object3D | null = hit?.object ?? null;
+    while (obj && obj.userData.stop === undefined) obj = obj.parent;
+    return obj ? (obj.userData.stop as number) : null;
+  }
+
+  private handlePointerDown = (e: PointerEvent) => {
+    this.pointerDown = { x: e.clientX, y: e.clientY };
+  };
+
+  private handlePointerUp = (e: PointerEvent) => {
+    const start = this.pointerDown;
+    this.pointerDown = null;
+    // Only a tap counts, not the end of a drag.
+    if (!start || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) return;
+    const index = this.stopUnder(e);
+    if (index !== null) this.onSelect?.(index);
+  };
+
+  private handlePointerMove = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse" || this.pointerDown) return;
+    this.renderer.domElement.style.cursor =
+      this.stopUnder(e) === null ? "" : "pointer";
+  };
+
+  private updateLabels() {
+    const canvas = this.renderer.domElement;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    for (const stop of this.stops) {
+      const el = this.labels[stop.index];
+      if (!el) continue;
+      // Fade labels out as their station turns away round the planet.
+      this.toCamera.copy(this.camera.position).sub(stop.anchor).normalize();
+      const facing = this.tmp.copy(stop.anchor).normalize().dot(this.toCamera);
+      const alpha = THREE.MathUtils.smoothstep(facing, 0.05, 0.3);
+      this.tmp.copy(stop.anchor).project(this.camera);
+      const shown = this.tmp.z < 1 ? alpha : 0;
+      const x = (this.tmp.x * 0.5 + 0.5) * w;
+      const y = (-this.tmp.y * 0.5 + 0.5) * h;
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+      el.style.opacity = shown.toFixed(2);
+      el.style.visibility = shown > 0.02 ? "visible" : "hidden";
+    }
+  }
+
+  private addLights() {
+    this.scene.add(new THREE.HemisphereLight("#ffe1bf", "#3b2552", 1.35));
+
+    const sun = new THREE.DirectionalLight("#ffe6c4", 2.4);
+    sun.position.copy(SUN_DIR).multiplyScalar(40);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const s = sun.shadow.camera;
+    s.left = s.bottom = -14;
+    s.right = s.top = 14;
+    s.near = 10;
+    s.far = 80;
+    sun.shadow.bias = -0.0008;
+    this.scene.add(sun);
+
+    // A pink back light so the dark side keeps a glowing edge.
+    const rim = new THREE.DirectionalLight("#ff7fb0", 1.1);
+    rim.position.set(30, -6, -30);
+    this.scene.add(rim);
+  }
+
+  resize(width: number, height: number) {
+    this.camera.aspect = width / height;
+    // Pull back on narrow screens so the whole planet stays in view.
+    this.camera.fov = width < height ? 52 : 38;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(width, height, false);
+  }
+
+  start() {
+    const loop = (time: number) => {
+      this.frame = requestAnimationFrame(loop);
+      this.timer.update(time);
+      this.tick(this.timer.getDelta());
+    };
+    this.frame = requestAnimationFrame(loop);
+  }
+
+  private tick(dt: number) {
+    if (!this.reducedMotion) {
+      this.stars.rotation.y += dt * 0.004;
+      this.sky.update(dt);
+    }
+    this.moveTrain(dt);
+    if (this.mode === "ride") this.followTrain(dt);
+    else if (this.returning > 0) this.returnToOrbit(dt);
+    else this.controls.update(dt);
+    this.renderer.render(this.scene, this.camera);
+    this.updateLabels();
+  }
+
+  private moveTrain(dt: number) {
+    let speed = 0;
+    if (this.trip) {
+      const trip = this.trip;
+      trip.t = Math.min(1, trip.t + dt / trip.duration);
+      const before = this.train.u;
+      this.train.u = (trip.from + trip.delta * easeInOut(trip.t) + 1) % 1;
+      speed = Railway.delta(before, this.train.u) / Math.max(dt, 1e-3);
+      if (trip.t >= 1) {
+        this.trip = null;
+        this.arrive(trip.index);
+      }
+    } else if (this.mode === "orbit" && !this.reducedMotion) {
+      // Idle: the train potters round the loop on its own.
+      speed = 0.012;
+      this.train.u = (this.train.u + dt * speed) % 1;
+    }
+    this.train.update(dt, speed);
+  }
+
+  /** Ease the camera toward its goal without cutting through the planet. */
+  private glide(dt: number, rate: number) {
+    const k = 1 - Math.exp(-dt * rate);
+    const cam = this.camera.position;
+    const r = THREE.MathUtils.lerp(cam.length(), this.goalPos.length(), k);
+    const from = this.tmp.copy(cam).normalize();
+    const to = this.toCamera.copy(this.goalPos).normalize();
+    if (from.dot(to) < -0.95) {
+      // Nearly opposite: step sideways first so the path goes round.
+      to.add(new THREE.Vector3(0, 1, 0).cross(from).normalize());
+    }
+    from.lerp(to, k).normalize();
+    cam.copy(from).multiplyScalar(Math.max(r, 12.5));
+    this.look.lerp(this.goalLook, k);
+    this.camera.up.lerp(this.goalUp, k).normalize();
+    this.camera.lookAt(this.look);
+  }
+
+  private followTrain(dt: number) {
+    const f = this.railway.frameAt(this.train.u, this.railFrame);
+    const narrow = this.panel === "bottom";
+    const height = narrow ? 6.5 : 4.6;
+    const away = narrow ? 9.5 : 7.6;
+    this.goalPos
+      .copy(f.position)
+      .addScaledVector(f.up, height)
+      .addScaledVector(f.side, -away)
+      .addScaledVector(f.forward, -2.2);
+
+    const stop = this.current >= 0 ? this.stops[this.current] : null;
+    if (stop) this.goalLook.copy(stop.focus);
+    else this.goalLook.copy(f.position).addScaledVector(f.up, 0.8);
+    // Shift the subject away from the panel: left of it, or above it.
+    if (narrow) this.goalLook.addScaledVector(f.up, -2.2);
+    else this.goalLook.addScaledVector(f.forward, 2.8);
+
+    this.goalUp.copy(f.up);
+    this.glide(dt, this.reducedMotion ? 60 : 2.6);
+  }
+
+  private returnToOrbit(dt: number) {
+    this.goalPos
+      .copy(this.camera.position)
+      .normalize()
+      .multiplyScalar(ORBIT_DISTANCE);
+    this.goalLook.set(0, 0, 0);
+    this.goalUp.set(0, 1, 0);
+    this.glide(dt, this.reducedMotion ? 60 : 2.4);
+    this.returning -= dt;
+    if (this.returning <= 0) {
+      this.camera.up.set(0, 1, 0);
+      this.controls.target.set(0, 0, 0);
+      this.controls.enabled = true;
+      this.controls.autoRotate = !this.reducedMotion;
+      this.controls.update();
+    }
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.frame);
+    const canvas = this.renderer.domElement;
+    canvas.removeEventListener("pointerdown", this.handlePointerDown);
+    canvas.removeEventListener("pointerup", this.handlePointerUp);
+    canvas.removeEventListener("pointermove", this.handlePointerMove);
+    this.timer.dispose();
+    this.controls.dispose();
+    this.scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      mesh.geometry?.dispose();
+      const material = mesh.material as THREE.Material | THREE.Material[];
+      if (Array.isArray(material)) material.forEach((m) => m.dispose());
+      else material?.dispose();
+    });
+    this.renderer.dispose();
+  }
+}

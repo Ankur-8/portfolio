@@ -232,24 +232,21 @@ export function createBuilding(kind: StationBuilding, color: string) {
   return builders[kind](color);
 }
 
-const SIGN_BLUE = "#2f5f8f";
+/** The blue of Metro Vancouver's transit signs. */
+const TRANSIT_BLUE = "#0079c1";
 const PAPER = "#fbf6ea";
 
 /**
- * A bus stop flag on a pole: a blue sign with a little bus cut out of card on
- * both faces, its front toward local +Z.
+ * A bus stop sign after Vancouver's transit marker: a blue box on a pole with
+ * a bold white T on both faces, its front toward local +Z.
  */
 export function createStopFlag() {
   const g = new THREE.Group();
-  add(g, new THREE.CylinderGeometry(0.028, 0.034, 1.9, 6), mat(DARK), 0, 0.45, 0);
-  block(g, 0.46, 0.46, 0.07, mat(SIGN_BLUE), 0, 0.92, 0);
-  for (const z of [0.041, -0.041]) {
-    block(g, 0.3, 0.19, 0.014, mat(PAPER), 0, 1.08, z);
-    for (const x of [-0.09, 0, 0.09]) block(g, 0.065, 0.07, 0.022, mat(SIGN_BLUE), x, 1.16, z);
-    for (const x of [-0.08, 0.08]) {
-      const wheel = add(g, new THREE.CylinderGeometry(0.036, 0.036, 0.016, 10), mat(PAPER), x, 1.065, z);
-      wheel.rotation.x = Math.PI / 2;
-    }
+  add(g, new THREE.CylinderGeometry(0.028, 0.034, 1.5, 6), mat(DARK), 0, 0.25, 0);
+  block(g, 0.5, 0.5, 0.12, mat(TRANSIT_BLUE), 0, 0.92, 0);
+  for (const z of [0.065, -0.065]) {
+    block(g, 0.28, 0.085, 0.02, mat("#ffffff"), 0, 1.245, z);
+    block(g, 0.095, 0.24, 0.02, mat("#ffffff"), 0, 1.01, z);
   }
   // Timetable case at reading height.
   block(g, 0.15, 0.22, 0.04, mat(PAPER), 0, 0.45, 0.03);

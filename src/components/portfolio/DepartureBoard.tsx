@@ -33,7 +33,7 @@ function FlapRow({ text }: { text: string }) {
       {Array.from(shown, (ch, i) => (
         <span
           key={i}
-          className="relative flex h-5 w-[12px] items-center justify-center overflow-hidden rounded-[2px] bg-[#120c1c] font-mono text-[11px] font-semibold text-accent-soft shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)] after:absolute after:inset-x-0 after:top-1/2 after:h-px after:bg-black/60 sm:h-7 sm:w-[18px] sm:rounded-[3px] sm:text-[15px]"
+          className="relative flex h-5 w-[12px] items-center justify-center overflow-hidden rounded-[2px] bg-primary font-mono text-[11px] font-semibold text-on-primary shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)] after:absolute after:inset-x-0 after:top-1/2 after:h-px after:bg-black/60 sm:h-7 sm:w-[18px] sm:rounded-[3px] sm:text-[15px]"
         >
           {ch}
         </span>
@@ -54,11 +54,11 @@ export default function DepartureBoard({
   onNext: () => void;
 }) {
   return (
-    <div className="glass pointer-events-auto flex max-w-full items-center gap-1.5 rounded-2xl px-1.5 py-1.5 sm:gap-3 sm:px-3 sm:py-2">
+    <div className="paper pointer-events-auto flex max-w-full items-center gap-1.5 rounded-2xl px-1.5 py-1.5 sm:gap-3 sm:px-3 sm:py-2">
       <button
         onClick={onPrev}
         aria-label="Previous stop"
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/5 sm:h-9 sm:w-9 transition-colors hover:bg-white/15 hover:text-accent"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-foreground/5 sm:h-9 sm:w-9 transition-colors hover:bg-foreground/10 hover:text-accent"
       >
         <ChevronLeft />
       </button>
@@ -81,7 +81,7 @@ export default function DepartureBoard({
       <button
         onClick={onNext}
         aria-label="Next stop"
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/5 sm:h-9 sm:w-9 transition-colors hover:bg-white/15 hover:text-accent"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-foreground/5 sm:h-9 sm:w-9 transition-colors hover:bg-foreground/10 hover:text-accent"
       >
         <ChevronRight />
       </button>

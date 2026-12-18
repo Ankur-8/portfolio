@@ -1,18 +1,21 @@
 @import "tailwindcss";
 
-/* Dusk-over-a-tiny-planet palette. The page is dark only: the 3D scene is lit
-   for a night sky, so a light theme would fight it. */
+/* Paper-craft daytime palette: card-stock creams, ink for text, terracotta
+   for accents. The page is light only, to match the daylit 3D scene. */
 :root {
-  --background: #1a1226;
-  --surface: rgba(28, 20, 44, 0.72);
-  --surface-solid: #221833;
-  --foreground: #f3e9d2;
-  --muted: #b9abc9;
-  --line: rgba(243, 233, 210, 0.16);
-  --accent: #f2c14e;
-  --accent-soft: #f3e3c3;
-  --accent-contrast: #24183a;
-  --glow: #e0679a;
+  --background: #f4ecdb;
+  --surface: #fbf6ea;
+  --surface-solid: #fbf6ea;
+  --foreground: #2c2f3a;
+  --muted: #615f6b;
+  --line: rgba(38, 48, 74, 0.16);
+  --accent: #a8452c;
+  /* Headings and solid buttons: deep navy ink, with cream text on top. */
+  --primary: #1f3a5a;
+  --on-primary: #fbf6ea;
+  --tape: rgba(214, 165, 72, 0.55);
+  /* Faint paper fibres, drawn by the browser instead of shipped as an image. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .17 0 0 0 0 .15 0 0 0 0 .12 .14 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 @theme inline {
@@ -23,41 +26,57 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
-  --color-accent-contrast: var(--accent-contrast);
-  --color-glow: var(--glow);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
   --font-sans: var(--font-jakarta);
-  --font-display: var(--font-grotesk);
-  --font-mono: var(--font-jetbrains);
+  --font-display: var(--font-fraunces);
+  --font-mono: var(--font-courier);
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
   scroll-behavior: smooth;
 }
 
+/* A daytime sky behind the transparent 3D canvas, warming toward the horizon. */
 body {
   background:
-    radial-gradient(120% 80% at 50% 110%, #4a2347 0%, transparent 60%),
-    radial-gradient(90% 60% at 80% 0%, #2c1d4a 0%, transparent 70%),
-    var(--background);
+    var(--grain),
+    linear-gradient(180deg, #a9d3ea 0%, #cbe6f1 45%, #f3ebd9 100%);
+  background-attachment: fixed;
   color: var(--foreground);
 }
 
 ::selection {
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
-/* Frosted panel used by every overlay on top of the scene. */
-.glass {
-  background: var(--surface);
+/* A sheet of card used by every overlay on top of the scene: grainy, with a
+   crisp edge and a short shadow as if it sits just above the page. */
+.paper {
+  background-color: var(--surface);
+  background-image: var(--grain);
   border: 1px solid var(--line);
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
   box-shadow:
-    0 20px 60px -20px rgba(8, 4, 20, 0.7),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    2px 3px 0 rgba(38, 48, 74, 0.08),
+    0 14px 34px -18px rgba(38, 48, 74, 0.45);
+}
+
+/* A strip of masking tape holding a card to the page. The card needs
+   position: relative and must not clip its overflow. */
+.tape::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  width: 104px;
+  height: 24px;
+  transform: translateX(-50%) rotate(-2.5deg);
+  background: var(--tape);
+  box-shadow: 0 1px 2px rgba(38, 48, 74, 0.15);
+  pointer-events: none;
 }
 
 @keyframes panel-in {

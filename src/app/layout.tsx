@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
+import { Courier_Prime, Fraunces, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -7,14 +7,17 @@ const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
 });
 
-const grotesk = Space_Grotesk({
-  variable: "--font-grotesk",
+// A soft, slightly old-fashioned serif for headings, and a typewriter face for
+// the small print on signs and labels.
+const fraunces = Fraunces({
+  variable: "--font-fraunces",
   subsets: ["latin"],
 });
 
-const jetbrains = JetBrains_Mono({
-  variable: "--font-jetbrains",
+const courier = Courier_Prime({
+  variable: "--font-courier",
   subsets: ["latin"],
+  weight: ["400", "700"],
 });
 
 export const metadata: Metadata = {
@@ -24,14 +27,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1a1226",
+  themeColor: "#a9d3ea",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${jakarta.variable} ${grotesk.variable} ${jetbrains.variable} h-full antialiased`}
+      className={`${jakarta.variable} ${fraunces.variable} ${courier.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans">{children}</body>
     </html>

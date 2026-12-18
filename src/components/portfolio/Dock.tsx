@@ -37,7 +37,7 @@ export default function Dock({
   return (
     <nav
       aria-label="Stops"
-      className="glass pointer-events-auto max-w-full overflow-x-auto rounded-full p-1.5 [scrollbar-width:none]"
+      className="paper pointer-events-auto max-w-full overflow-x-auto rounded-full p-1.5 [scrollbar-width:none]"
     >
       <ol className="flex items-center gap-1">
         {stations.map((station, i) => {
@@ -52,8 +52,8 @@ export default function Dock({
                 title={station.name}
                 className={`relative flex h-9 w-9 items-center justify-center rounded-full transition-colors sm:h-10 sm:w-10 ${
                   active
-                    ? "bg-accent-soft text-accent-contrast"
-                    : "text-foreground/80 hover:bg-white/10 hover:text-accent"
+                    ? "bg-primary text-on-primary"
+                    : "text-foreground/80 hover:bg-foreground/10 hover:text-accent"
                 }`}
               >
                 <Icon size={17} />
@@ -70,7 +70,7 @@ export default function Dock({
             onClick={() => onGo(0)}
             aria-label="Back to Home Station"
             title="Back to Home Station"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-foreground/70 transition-colors hover:bg-white/10 hover:text-accent sm:h-10 sm:w-10"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-foreground/70 transition-colors hover:bg-foreground/10 hover:text-accent sm:h-10 sm:w-10"
           >
             <Restart size={16} />
           </button>

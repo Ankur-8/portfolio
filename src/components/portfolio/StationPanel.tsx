@@ -205,8 +205,9 @@ export default function StationPanel({
         >
           {station.name}
         </h2>
-        <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
+        <span className="text-right font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
           Stop {stop}
+          <span className="block whitespace-nowrap">{station.place}</span>
         </span>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-3 sm:px-6">

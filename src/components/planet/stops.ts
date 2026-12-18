@@ -1,11 +1,10 @@
 import * as THREE from "three";
 import type { Station } from "@/data/stations";
-import { createBuilding, createPlatform } from "./buildings";
-import { BED_RADIUS, Railway } from "./track";
+import { createBuilding } from "./buildings";
+import { BED_RADIUS, Road } from "./road";
 
-/** How far from the track centre line a station's building stands. */
-const BUILDING_OFFSET = 1.9;
-const PLATFORM_OFFSET = 0.85;
+/** How far from the road's centre line a stop's building stands. */
+const BUILDING_OFFSET = 2.1;
 
 export type Stop = {
   index: number;
@@ -15,16 +14,16 @@ export type Stop = {
   padDir: THREE.Vector3;
   /** Point above the building where its label floats. */
   anchor: THREE.Vector3;
-  /** Point the camera looks at when the train is here. */
+  /** Point the camera looks at when the bus is here. */
   focus: THREE.Vector3;
   group: THREE.Group;
 };
 
 /** Spread the stops evenly round the loop, starting a little past u = 0. */
-export function layoutStops(railway: Railway, count: number) {
+export function layoutStops(road: Road, count: number) {
   return Array.from({ length: count }, (_, i) => {
     const u = (i + 0.5) / count;
-    const f = railway.frameAt(u);
+    const f = road.frameAt(u);
     const padDir = f.position
       .clone()
       .addScaledVector(f.side, BUILDING_OFFSET * 0.8)
@@ -33,7 +32,7 @@ export function layoutStops(railway: Railway, count: number) {
   });
 }
 
-/** 0..1: how strongly to flatten ground near any station plaza. */
+/** 0..1: how strongly to flatten ground near any stop's plaza. */
 export function stationFlatten(pads: THREE.Vector3[]) {
   return (dir: THREE.Vector3) => {
     let best = -1;
@@ -65,29 +64,21 @@ function standAt(
 }
 
 export function buildStops(
-  railway: Railway,
+  road: Road,
   stations: Station[],
   layout: ReturnType<typeof layoutStops>,
 ): Stop[] {
   return stations.map((station, index) => {
     const { u, padDir } = layout[index];
-    const f = railway.frameAt(u);
+    const f = road.frameAt(u);
     const group = new THREE.Group();
     group.userData.stop = index;
-
-    const platformDir = f.position
-      .clone()
-      .addScaledVector(f.side, PLATFORM_OFFSET)
-      .normalize();
-    const platform = createPlatform();
-    standAt(platform, platformDir, f.forward);
-    group.add(platform);
 
     const buildingPos = f.position
       .clone()
       .addScaledVector(f.side, BUILDING_OFFSET);
     const building = createBuilding(station.building, station.color);
-    // Face the track: the model's front (+Z) points back across the rails.
+    // Face the road: the model's front (+Z) points back across it.
     standAt(building, buildingPos, f.side.clone().negate(), 0.08);
     group.add(building);
 

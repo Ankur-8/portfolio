@@ -5,8 +5,8 @@ import { createTrees, Sky } from "./scenery";
 import { createAtmosphere } from "./sky";
 import { buildStops, layoutStops, stationFlatten, type Stop } from "./stops";
 import { createTerrain } from "./terrain";
-import { Railway, type Frame } from "./track";
-import { Train } from "./train";
+import { Bus } from "./bus";
+import { Road, type Frame } from "./road";
 
 export type SceneOptions = {
   reducedMotion: boolean;
@@ -19,14 +19,42 @@ export type PanelSide = "right" | "bottom";
 type Trip = {
   from: number;
   delta: number;
+  /** Seconds since the bus set off. */
   t: number;
   duration: number;
+  /** Seconds spent speeding up, and again slowing down. */
+  ramp: number;
   index: number;
 };
 
 const ORBIT_DISTANCE = 36;
-const easeInOut = (t: number) =>
-  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+/** Seconds to ride from one stop to the next. */
+const HOP_SECONDS = 3.5;
+/** No trip takes longer than this: far stops get a faster cruise instead. */
+const MAX_TRIP_SECONDS = 8;
+const MIN_TRIP_SECONDS = 1.5;
+const MAX_RAMP_SECONDS = 1.6;
+/** How fast the bus potters round on its own while the planet spins, in metres per second. */
+const IDLE_SPEED = 0.85;
+/** Metres either side of the bus the ride camera averages its heading over. */
+const CAMERA_HEADING_SPAN = 4;
+
+/**
+ * Fraction of a trip covered after t of duration seconds: a smooth speed-up
+ * over ramp seconds, a steady cruise, then a smooth slow-down. Short trips
+ * are all speed-up and slow-down.
+ */
+function tripProgress(t: number, duration: number, ramp: number) {
+  const area = duration - ramp;
+  // Distance covered while speeding up for x seconds (speed rises as 1 - cos).
+  const rampArea = (x: number) =>
+    x / 2 - (ramp / (2 * Math.PI)) * Math.sin((Math.PI * x) / ramp);
+  let covered: number;
+  if (t <= ramp) covered = rampArea(t);
+  else if (t < duration - ramp) covered = ramp / 2 + (t - ramp);
+  else covered = area - rampArea(Math.max(0, duration - t));
+  return Math.min(1, covered / area);
+}
 
 const SUN_DIR = new THREE.Vector3(-0.6, 0.7, 0.55).normalize();
 
@@ -42,8 +70,8 @@ export class PlanetScene {
   /** Everything that sits on the planet and turns with it. */
   readonly world = new THREE.Group();
 
-  readonly railway = new Railway();
-  readonly train: Train;
+  readonly road = new Road();
+  readonly bus: Bus;
   readonly stops: Stop[];
 
   private readonly timer = new THREE.Timer();
@@ -66,11 +94,11 @@ export class PlanetScene {
   private readonly goalPos = new THREE.Vector3();
   private readonly goalLook = new THREE.Vector3();
   private readonly goalUp = new THREE.Vector3();
-  private readonly railFrame: Frame;
+  private readonly roadFrame: Frame;
 
-  /** Called when someone clicks a station's building. */
+  /** Called when someone clicks a stop's building. */
   onSelect?: (index: number) => void;
-  /** Called when the train pulls in at a stop. */
+  /** Called when the bus pulls in at a stop. */
   onArrive?: (index: number) => void;
 
   constructor(canvas: HTMLCanvasElement, { reducedMotion }: SceneOptions) {
@@ -102,28 +130,28 @@ export class PlanetScene {
 
     this.addLights();
 
-    const layout = layoutStops(this.railway, stations.length);
+    const layout = layoutStops(this.road, stations.length);
     const nearStation = stationFlatten(layout.map((l) => l.padDir));
     const flatten = (dir: THREE.Vector3) =>
-      Math.max(this.railway.flattenAt(dir), nearStation(dir));
+      Math.max(this.road.flattenAt(dir), nearStation(dir));
 
     const terrain = createTerrain({ flatten });
     this.world.add(terrain.mesh);
-    this.world.add(this.railway.buildMesh());
+    this.world.add(this.road.buildMesh());
 
-    this.stops = buildStops(this.railway, stations, layout);
+    this.stops = buildStops(this.road, stations, layout);
     for (const stop of this.stops) this.world.add(stop.group);
 
     this.world.add(createTrees(terrain, (dir) => flatten(dir) > 0.01));
     this.sky = new Sky();
     this.world.add(this.sky.group);
 
-    this.railFrame = this.railway.frameAt(0);
-    this.train = new Train(this.railway);
-    this.train.u = this.stops[0].u;
-    this.world.add(this.train.group);
+    this.roadFrame = this.road.frameAt(0);
+    this.bus = new Bus(this.road);
+    this.bus.u = this.stops[0].u;
+    this.world.add(this.bus.group);
 
-    // Open on the side of the planet with Home Station, seen from a little above.
+    // Open on the side of the planet with Home, seen from a little above.
     this.camera.position
       .copy(this.stops[0].anchor)
       .normalize()
@@ -160,24 +188,35 @@ export class PlanetScene {
     this.panel = panel;
   }
 
-  /** Send the train to a stop by the shorter way round. */
+  /**
+   * Send the bus to a stop by the shorter way round. One stop takes
+   * HOP_SECONDS; longer trips cruise faster so none takes more than
+   * MAX_TRIP_SECONDS.
+   */
   goTo(index: number) {
     const stop = this.stops[index];
     if (!stop) return;
     if (this.trip?.index === index) return;
-    const delta = Railway.delta(this.train.u, stop.u);
-    const distance = Math.abs(delta) * this.railway.length;
+    const delta = Road.delta(this.bus.u, stop.u);
+    const distance = Math.abs(delta) * this.road.length;
     if (this.reducedMotion || distance < 0.05) {
-      this.train.u = stop.u;
+      this.bus.u = stop.u;
       this.trip = null;
       this.arrive(index);
       return;
     }
+    const hop = this.road.length / this.stops.length;
+    const duration = THREE.MathUtils.clamp(
+      (distance / hop) * HOP_SECONDS,
+      MIN_TRIP_SECONDS,
+      MAX_TRIP_SECONDS,
+    );
     this.trip = {
-      from: this.train.u,
+      from: this.bus.u,
       delta,
       t: 0,
-      duration: THREE.MathUtils.clamp(distance / 7, 1.4, 5),
+      duration,
+      ramp: Math.min(MAX_RAMP_SECONDS, duration / 2),
       index,
     };
     this.current = -1;
@@ -290,8 +329,8 @@ export class PlanetScene {
 
   private tick(dt: number) {
     if (!this.reducedMotion) this.sky.update(dt);
-    this.moveTrain(dt);
-    if (this.mode === "ride") this.followTrain(dt);
+    this.moveBus(dt);
+    if (this.mode === "ride") this.followBus(dt);
     else if (this.returning > 0) this.returnToOrbit(dt);
     else this.controls.update(dt);
     this.sky.face(this.camera);
@@ -299,24 +338,25 @@ export class PlanetScene {
     this.updateLabels();
   }
 
-  private moveTrain(dt: number) {
+  private moveBus(dt: number) {
     let speed = 0;
     if (this.trip) {
       const trip = this.trip;
-      trip.t = Math.min(1, trip.t + dt / trip.duration);
-      const before = this.train.u;
-      this.train.u = (trip.from + trip.delta * easeInOut(trip.t) + 1) % 1;
-      speed = Railway.delta(before, this.train.u) / Math.max(dt, 1e-3);
-      if (trip.t >= 1) {
+      trip.t = Math.min(trip.duration, trip.t + dt);
+      const before = this.bus.u;
+      const progress = tripProgress(trip.t, trip.duration, trip.ramp);
+      this.bus.u = (trip.from + trip.delta * progress + 1) % 1;
+      speed = Road.delta(before, this.bus.u) / Math.max(dt, 1e-3);
+      if (trip.t >= trip.duration) {
         this.trip = null;
         this.arrive(trip.index);
       }
     } else if (this.mode === "orbit" && !this.reducedMotion) {
-      // Idle: the train potters round the loop on its own.
-      speed = 0.012;
-      this.train.u = (this.train.u + dt * speed) % 1;
+      // Idle: the bus potters round the loop on its own.
+      speed = IDLE_SPEED / this.road.length;
+      this.bus.u = (this.bus.u + dt * speed) % 1;
     }
-    this.train.update(dt, speed);
+    this.bus.update(dt, speed);
   }
 
   /** Ease the camera toward its goal without cutting through the planet. */
@@ -337,8 +377,13 @@ export class PlanetScene {
     this.camera.lookAt(this.look);
   }
 
-  private followTrain(dt: number) {
-    const f = this.railway.frameAt(this.train.u, this.railFrame);
+  private followBus(dt: number) {
+    // Follow the line's general heading, not every twist of the meander.
+    const f = this.road.smoothFrameAt(
+      this.bus.u,
+      CAMERA_HEADING_SPAN,
+      this.roadFrame,
+    );
     const narrow = this.panel === "bottom";
     const height = narrow ? 6.5 : 4.6;
     const away = narrow ? 9.5 : 7.6;

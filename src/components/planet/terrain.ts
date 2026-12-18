@@ -6,8 +6,8 @@ import { paperMaterial } from "./paper";
 export const PLANET_RADIUS = 10;
 export const LAND_AMP = 1.35;
 const WATER_AMP = 0.25;
-/** Height (in noise units) the land is pressed to under the railway. */
-export const TRACK_BED = 0.09;
+/** Height (in noise units) the land is pressed to under the road. */
+export const ROAD_BED = 0.09;
 
 export type Terrain = {
   mesh: THREE.Mesh;
@@ -70,7 +70,7 @@ export function createTerrain({
     const h = raw(dir);
     if (!flatten) return h;
     const f = flatten(dir);
-    return f > 0 ? h + (TRACK_BED - h) * f : h;
+    return f > 0 ? h + (ROAD_BED - h) * f : h;
   };
 
   const heightToRadius = (h: number) =>

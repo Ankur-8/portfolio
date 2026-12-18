@@ -103,7 +103,7 @@ function lamp(g: THREE.Object3D, x: number, z: number) {
   add(g, box(0.12, 0.14, 0.12), mat("#fff4cf"), x, 0.95, z);
 }
 
-/** The starting point: a little station with a sign and a flag. */
+/** The starting point: a little terminus with a sign and a flag. */
 function home(color: string) {
   const g = new THREE.Group();
   plinth(g, 1.9, 1.3);
@@ -230,14 +230,4 @@ const builders: Record<StationBuilding, (color: string) => THREE.Group> = {
 
 export function createBuilding(kind: StationBuilding, color: string) {
   return builders[kind](color);
-}
-
-/** A raised platform beside the track, long side along local Z. */
-export function createPlatform(length = 2.6) {
-  const g = new THREE.Group();
-  block(g, 0.7, 0.9, length, mat(STONE), 0, -0.72, 0);
-  block(g, 0.74, 0.04, length + 0.04, mat("#efe4cc"), 0, 0.18, 0);
-  // Yellow safety line along the track edge.
-  block(g, 0.06, 0.01, length, mat("#e8b93c"), -0.3, 0.22, 0);
-  return g;
 }

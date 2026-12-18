@@ -10,7 +10,7 @@ function Chips({ items }: { items: string[] }) {
       {items.map((item) => (
         <li
           key={item}
-          className="rounded-full border border-line bg-white/5 px-2.5 py-0.5 text-[11px] text-foreground/85"
+          className="rounded-full border border-line bg-foreground/5 px-2.5 py-0.5 text-[11px] text-foreground/85"
         >
           {item}
         </li>
@@ -77,17 +77,17 @@ function Body({ station, onExpress }: { station: Station; onExpress: () => void 
     case "home":
       return (
         <>
-          <p className="text-lg font-semibold text-accent-soft">{profile.name}</p>
+          <p className="text-lg font-semibold text-primary">{profile.name}</p>
           <p className="mt-2 leading-relaxed text-foreground/85">{profile.tagline}</p>
           <p className="mt-4 text-sm leading-relaxed text-muted">
-            Use the board, the stops along the bottom, the arrow keys or tap a
-            building to travel.
+            Use the bus stop sign, the stops along the bottom or the arrow
+            keys, or tap a building to ride there.
           </p>
           <button
             onClick={onExpress}
             className="mt-4 rounded-full border border-line px-4 py-2 text-sm transition-colors hover:border-accent hover:text-accent"
           >
-            Express: 30-second version
+            Shortcut: 30-second version
           </button>
           <Links />
         </>
@@ -103,7 +103,7 @@ function Body({ station, onExpress }: { station: Station; onExpress: () => void 
     case "education":
       return (
         <>
-          <p className="text-lg font-semibold text-accent-soft">{education.school}</p>
+          <p className="text-lg font-semibold text-primary">{education.school}</p>
           <p className="mt-1 text-sm text-foreground/85">{education.degree}</p>
           <p className="mt-1 font-mono text-xs text-muted">{education.period}</p>
           <Label>Coursework</Label>
@@ -114,7 +114,7 @@ function Body({ station, onExpress }: { station: Station; onExpress: () => void 
       const job = experience[section.index];
       return (
         <>
-          <p className="text-lg font-semibold text-accent-soft">{job.title}</p>
+          <p className="text-lg font-semibold text-primary">{job.title}</p>
           <p className="mt-1 text-sm text-foreground/85">{job.company}</p>
           <p className="mt-1 font-mono text-xs text-muted">
             {job.period} · {job.location}
@@ -162,12 +162,12 @@ function Body({ station, onExpress }: { station: Station; onExpress: () => void 
     case "contact":
       return (
         <>
-          <p className="text-xl font-semibold leading-snug text-accent-soft">
+          <p className="text-xl font-semibold leading-snug text-primary">
             Have a role, project or idea in mind? I&apos;d love to hear about it.
           </p>
           <a
             href={`mailto:${profile.email}`}
-            className="mt-4 inline-flex items-center gap-2 rounded-full bg-accent-soft px-5 py-2.5 text-sm font-semibold text-accent-contrast transition hover:opacity-90"
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary transition hover:opacity-90"
           >
             <Mail size={16} /> {profile.email}
           </a>
@@ -179,14 +179,15 @@ function Body({ station, onExpress }: { station: Station; onExpress: () => void 
 
 export default function StationPanel({
   station,
-  platform,
+  stop,
   next,
   onContinue,
   onClose,
   onExpress,
 }: {
   station: Station;
-  platform: number;
+  /** The stop's number on the route, starting from 0 at Home. */
+  stop: number;
   next: Station | null;
   onContinue: () => void;
   onClose: () => void;
@@ -195,17 +196,17 @@ export default function StationPanel({
   return (
     <aside
       aria-labelledby="station-title"
-      className="glass pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-3xl"
+      className="paper pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-xl"
     >
       <header className="flex items-baseline justify-between gap-4 px-5 pt-5 sm:px-6 sm:pt-6">
         <h2
           id="station-title"
-          className="font-display text-2xl font-bold tracking-tight text-accent-soft sm:text-3xl"
+          className="font-display text-2xl font-bold tracking-tight text-primary sm:text-3xl"
         >
           {station.name}
         </h2>
         <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
-          Platform {platform}
+          Stop {stop}
         </span>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-3 sm:px-6">
@@ -215,10 +216,10 @@ export default function StationPanel({
         {next ? (
           <button
             onClick={onContinue}
-            className="group flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-accent-soft px-4 py-2.5 text-sm font-semibold text-accent-contrast transition hover:opacity-90"
+            className="group flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:opacity-90"
           >
             <span className="truncate">
-              <span className="hidden sm:inline">Continue journey to </span>
+              <span className="hidden sm:inline">Ride on to </span>
               <span className="sm:hidden">Next: </span>
               {next.name}
             </span>
@@ -227,9 +228,9 @@ export default function StationPanel({
         ) : (
           <button
             onClick={onContinue}
-            className="flex flex-1 items-center justify-center gap-2 rounded-full bg-accent-soft px-4 py-2.5 text-sm font-semibold text-accent-contrast transition hover:opacity-90"
+            className="flex flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:opacity-90"
           >
-            Back to Home Station
+            Ride back home
           </button>
         )}
         <button

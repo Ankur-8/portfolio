@@ -18,11 +18,11 @@ export default function Loader({ done }: { done: boolean }) {
     <div
       role="status"
       aria-live="polite"
-      className={`absolute inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-background/85 backdrop-blur-sm transition-opacity duration-700 ${done ? "pointer-events-none opacity-0" : "opacity-100"}`}
+      className={`absolute inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-background transition-opacity duration-700 ${done ? "pointer-events-none opacity-0" : "opacity-100"}`}
     >
       <div className="relative h-28 w-28">
         <svg viewBox="0 0 100 100" className="h-full w-full animate-spin [animation-duration:1.6s]">
-          <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(243,233,210,0.15)" strokeWidth="5" />
+          <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(38,48,74,0.12)" strokeWidth="5" />
           <circle
             cx="50"
             cy="50"
@@ -35,8 +35,8 @@ export default function Loader({ done }: { done: boolean }) {
           />
         </svg>
       </div>
-      <p className="font-mono text-sm text-accent-soft">
-        {done ? "All aboard!" : "Laying the tracks…"}
+      <p className="font-mono text-sm font-bold text-primary">
+        {done ? "Hop on!" : "Warming up the bus…"}
       </p>
     </div>
   );

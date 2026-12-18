@@ -6,9 +6,9 @@ import { stations } from "@/data/stations";
 import Planet from "@/components/planet/Planet";
 import type { PlanetScene } from "@/components/planet/scene";
 import { ArrowRight, Github, Linkedin, Mail } from "@/components/icons";
-import DepartureBoard from "./DepartureBoard";
-import Express from "./Express";
+import BusStopSign from "./BusStopSign";
 import Dock from "./Dock";
+import Express from "./Express";
 import Loader from "./Loader";
 import StationPanel from "./StationPanel";
 
@@ -26,9 +26,9 @@ function stationFromHash(): number | null {
 export default function Portfolio() {
   const [planet, setPlanet] = useState<PlanetScene | null>(null);
   const [mode, setMode] = useState<Mode>("intro");
-  /** The stop the train is at or heading for. */
+  /** The stop the bus is at or heading for. */
   const [target, setTarget] = useState(0);
-  /** The stop the train is standing at, or null while it moves. */
+  /** The stop the bus is waiting at, or null while it drives. */
   const [arrived, setArrived] = useState<number | null>(null);
   const [express, setExpress] = useState(false);
   /** True when the browser can't draw the planet. */
@@ -148,7 +148,7 @@ export default function Portfolio() {
         />
       </div>
 
-      {/* Station name tags, positioned every frame by the scene. */}
+      {/* Stop name tags, positioned every frame by the scene. */}
       <div className="pointer-events-none absolute inset-0 overflow-clip" aria-hidden="true">
         {stations.map((station, i) => (
           <button
@@ -159,7 +159,7 @@ export default function Portfolio() {
             tabIndex={-1}
             onClick={() => select(i)}
             style={{ visibility: "hidden" }}
-            className={`glass pointer-events-auto absolute left-0 top-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors hover:text-accent ${
+            className={`paper pointer-events-auto absolute left-0 top-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors hover:text-accent ${
               mode === "ride" && i === target ? "text-accent" : "text-foreground/90"
             }`}
           >
@@ -177,9 +177,9 @@ export default function Portfolio() {
       {mode === "ride" && (
         <>
           <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-3 sm:top-4">
-            <DepartureBoard
-              now={atStop ? atStop.board : "EN ROUTE"}
-              next={stations[atStop ? wrap(arrived! + 1) : target].board}
+            <BusStopSign
+              now={atStop ? atStop.name : "On the road"}
+              next={stations[atStop ? wrap(arrived! + 1) : target].name}
               onPrev={() => go(wrap(target - 1))}
               onNext={() => go(wrap(target + 1))}
             />
@@ -192,7 +192,7 @@ export default function Portfolio() {
             >
               <StationPanel
                 station={atStop}
-                platform={arrived!}
+                stop={arrived!}
                 next={arrived! + 1 < stations.length ? stations[arrived! + 1] : null}
                 onContinue={() => go(wrap(arrived! + 1))}
                 onClose={close}
@@ -237,13 +237,13 @@ function TopBar({ hideOnMobile }: { hideOnMobile: boolean }) {
         href={profile.links.github}
         target="_blank"
         rel="noopener noreferrer"
-        className="glass pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm transition-colors hover:text-accent"
+        className="paper pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm transition-colors hover:text-accent"
       >
         <Github size={16} /> GitHub
       </a>
       <a
         href={`mailto:${profile.email}`}
-        className="glass pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm transition-colors hover:text-accent"
+        className="paper pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-sm transition-colors hover:text-accent"
       >
         <Mail size={16} /> Contact
       </a>
@@ -251,18 +251,31 @@ function TopBar({ hideOnMobile }: { hideOnMobile: boolean }) {
   );
 }
 
+/** Layers of cut card stacked into a little landscape, with the initials on top. */
 function Monogram() {
   const initials = profile.name
     .split(" ")
     .map((w) => w[0])
     .join("");
+  const layer = "drop-shadow(0 -2px 2px rgba(38,48,74,0.22))";
   return (
-    <div className="relative flex aspect-[4/5] w-full items-end overflow-hidden rounded-2xl bg-[radial-gradient(120%_90%_at_30%_10%,#f2c14e_0%,#e0679a_45%,#4b2a6b_100%)] p-5">
-      <span className="font-display text-[5.5rem] font-bold leading-none tracking-tight text-[#24183a]/85 sm:text-[7rem]">
+    <div className="relative flex aspect-[4/5] w-full items-start overflow-hidden rounded-lg border border-line bg-[#cfe7f1] p-5">
+      <svg
+        viewBox="0 0 200 250"
+        preserveAspectRatio="xMidYMax slice"
+        className="absolute inset-0 h-full w-full"
+        aria-hidden="true"
+      >
+        <circle cx="150" cy="62" r="24" fill="#e9b85a" style={{ filter: layer }} />
+        <path d="M0 150 Q40 110 80 140 T160 120 T200 130 V250 H0Z" fill="#9bbf7b" style={{ filter: layer }} />
+        <path d="M0 180 Q50 150 100 172 T200 160 V250 H0Z" fill="#d98b5f" style={{ filter: layer }} />
+        <path d="M0 212 Q60 190 120 206 T200 198 V250 H0Z" fill="#f5e8cf" style={{ filter: layer }} />
+      </svg>
+      <span className="relative font-display text-[5.5rem] font-bold leading-none tracking-tight text-primary sm:text-[6.5rem]">
         {initials}
       </span>
-      <span className="absolute right-4 top-4 rounded-full bg-[#24183a]/70 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-accent-soft">
-        Platform 0
+      <span className="absolute bottom-4 right-4 rounded-sm border border-line bg-surface-solid px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
+        Stop 0
       </span>
     </div>
   );
@@ -273,7 +286,7 @@ function Hero({ onRide, onExpress }: { onRide: () => void; onExpress: () => void
     <main className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center p-3 pb-4 sm:items-center sm:p-4">
       <section
         aria-labelledby="hero-name"
-        className="glass pointer-events-auto grid w-full max-w-4xl animate-[panel-in_0.6s_ease-out] gap-6 rounded-[28px] p-4 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:gap-10 sm:p-5"
+        className="paper tape pointer-events-auto relative grid w-full max-w-4xl animate-[panel-in_0.6s_ease-out] gap-6 rounded-xl p-4 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:gap-10 sm:p-5"
       >
         <div className="hidden sm:block">
           <Monogram />
@@ -284,7 +297,7 @@ function Hero({ onRide, onExpress }: { onRide: () => void; onExpress: () => void
           </p>
           <h1
             id="hero-name"
-            className="mt-3 font-display text-5xl font-bold leading-[0.95] tracking-tight text-accent-soft sm:text-7xl"
+            className="mt-3 font-display text-5xl font-bold leading-[0.95] tracking-tight text-primary sm:text-7xl"
           >
             {profile.name.split(" ").map((part) => (
               <span key={part} className="block">
@@ -309,16 +322,16 @@ function Hero({ onRide, onExpress }: { onRide: () => void; onExpress: () => void
           <div className="mt-7 flex flex-col gap-3 sm:max-w-sm">
             <button
               onClick={onRide}
-              className="group flex items-center justify-center gap-2 rounded-full bg-accent-soft px-6 py-3.5 font-semibold text-accent-contrast shadow-[0_0_0_3px_rgba(242,193,78,0.55)] transition hover:shadow-[0_0_0_5px_rgba(242,193,78,0.7)]"
+              className="group flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 font-semibold text-on-primary shadow-[3px_3px_0_var(--accent)] transition hover:-translate-y-px hover:shadow-[4px_4px_0_var(--accent)]"
             >
-              Ride the train
+              Take the bus
               <ArrowRight size={18} className="transition-transform group-hover:translate-x-0.5" />
             </button>
             <button
               onClick={onExpress}
               className="rounded-full border border-line px-6 py-3 text-sm font-medium text-foreground/90 transition-colors hover:border-accent hover:text-accent"
             >
-              Express: 30-second version
+              Shortcut: 30-second version
             </button>
           </div>
         </div>

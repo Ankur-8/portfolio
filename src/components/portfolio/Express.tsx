@@ -8,7 +8,7 @@ import {
   projects,
   skills,
 } from "@/data/profile";
-import { Close, Github, Linkedin, Mail, Train } from "@/components/icons";
+import { Bus, Close, Github, Linkedin, Mail } from "@/components/icons";
 
 function Heading({ children }: { children: React.ReactNode }) {
   return (
@@ -20,7 +20,7 @@ function Heading({ children }: { children: React.ReactNode }) {
 
 function Tag({ children }: { children: React.ReactNode }) {
   return (
-    <li className="rounded-full border border-line bg-white/5 px-2.5 py-0.5 text-xs text-foreground/85">
+    <li className="rounded-full border border-line bg-foreground/5 px-2.5 py-0.5 text-xs text-foreground/85">
       {children}
     </li>
   );
@@ -55,27 +55,27 @@ export default function Express({
       role="dialog"
       aria-modal="true"
       aria-labelledby="express-title"
-      className="absolute inset-0 z-40 overflow-y-auto bg-background/80 backdrop-blur-xl"
+      className="absolute inset-0 z-40 overflow-y-auto bg-background"
     >
       <div className="mx-auto max-w-3xl px-5 pb-20 pt-6 sm:px-8">
         <div className="sticky top-0 z-10 -mx-5 mb-6 flex items-center justify-between border-b border-line bg-background/95 px-5 py-3 sm:-mx-8 sm:px-8">
           <p className="font-mono text-xs uppercase tracking-[0.25em] text-muted">
-            Express · 30 seconds
+            Shortcut · 30 seconds
           </p>
           <div className="flex gap-2">
             {onRide && (
               <button
                 onClick={onRide}
-                className="flex items-center gap-2 rounded-full bg-accent-soft px-4 py-2 text-sm font-semibold text-accent-contrast transition hover:opacity-90"
+                className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary transition hover:opacity-90"
               >
-                <Train size={16} /> Ride the train
+                <Bus size={16} /> Take the bus
               </button>
             )}
             {onClose && (
               <button
                 ref={closeRef}
                 onClick={onClose}
-                aria-label="Close express version"
+                aria-label="Close shortcut version"
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-line transition-colors hover:border-accent hover:text-accent"
               >
                 <Close size={16} />
@@ -87,7 +87,7 @@ export default function Express({
         <header>
           <h1
             id="express-title"
-            className="font-display text-4xl font-bold tracking-tight text-accent-soft sm:text-6xl"
+            className="font-display text-4xl font-bold tracking-tight text-primary sm:text-6xl"
           >
             {profile.name}
           </h1>
@@ -96,7 +96,7 @@ export default function Express({
           <div className="mt-6 flex flex-wrap gap-3 text-sm">
             <a
               href={`mailto:${profile.email}`}
-              className="flex items-center gap-2 rounded-full bg-accent-soft px-4 py-2 font-semibold text-accent-contrast transition hover:opacity-90"
+              className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 font-semibold text-on-primary transition hover:opacity-90"
             >
               <Mail size={16} /> {profile.email}
             </a>
@@ -140,8 +140,8 @@ export default function Express({
           <Heading>Projects</Heading>
           <div className="grid gap-4 sm:grid-cols-2">
             {projects.map((project) => (
-              <article key={project.name} className="glass flex flex-col rounded-2xl p-5">
-                <h3 className="text-lg font-semibold text-accent-soft">{project.name}</h3>
+              <article key={project.name} className="paper flex flex-col rounded-2xl p-5">
+                <h3 className="text-lg font-semibold text-primary">{project.name}</h3>
                 <p className="mt-2 flex-1 text-sm leading-relaxed text-foreground/85">
                   {project.summary}
                 </p>
@@ -184,7 +184,7 @@ export default function Express({
 
         <section className="mt-14">
           <Heading>Contact</Heading>
-          <p className="max-w-xl text-2xl font-semibold leading-snug text-accent-soft sm:text-3xl">
+          <p className="max-w-xl text-2xl font-semibold leading-snug text-primary sm:text-3xl">
             Have a role, project or idea in mind? I&apos;d love to hear about it.
           </p>
           <a

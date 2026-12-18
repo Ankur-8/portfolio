@@ -1,39 +1,56 @@
 import * as THREE from "three";
 import type { Station } from "@/data/stations";
-import { createBuilding, createPlatform } from "./buildings";
-import { BED_RADIUS, Railway } from "./track";
+import {
+  createBuilding,
+  createShelter,
+  createStopFlag,
+  SHELTER_WIDTH,
+} from "./buildings";
+import { BED_RADIUS, Road } from "./road";
 
-/** How far from the track centre line a station's building stands. */
-const BUILDING_OFFSET = 1.9;
-const PLATFORM_OFFSET = 0.85;
+// Each stop is one place: the building, a shelter against its side, and the
+// bus pulled in at the kerb with its door at the shelter. The bus comes from
+// the shelter's end, so it never hides the building it is calling at.
+
+/** How far from the road's centre line a stop's building stands. */
+const BUILDING_OFFSET = 2.1;
+const SHELTER_OFFSET = 1.4;
+/** Space between the building's side wall and the shelter. */
+const SHELTER_GAP = 0.08;
+/** The flag has its own patch of kerb, between the shelter and the waiting bus. */
+const FLAG_OFFSET = 1.2;
+const FLAG_FROM_SHELTER = 1.3;
+/** From the flag back to the middle of the waiting bus. */
+const BUS_FROM_FLAG = 1.25;
 
 export type Stop = {
   index: number;
-  /** Position of the stop along the loop, 0..1. */
+  /** Where the bus waits along the loop, 0..1. */
   u: number;
+  /** The middle of the stop along the loop, for the camera to frame. */
+  viewU: number;
   /** Unit direction of the station's flattened plaza. */
   padDir: THREE.Vector3;
   /** Point above the building where its label floats. */
   anchor: THREE.Vector3;
-  /** Point the camera looks at when the train is here. */
-  focus: THREE.Vector3;
   group: THREE.Group;
 };
 
-/** Spread the stops evenly round the loop, starting a little past u = 0. */
-export function layoutStops(railway: Railway, count: number) {
+/** Spread the stops evenly round the loop in route order. */
+export function layoutStops(road: Road, count: number) {
   return Array.from({ length: count }, (_, i) => {
     const u = (i + 0.5) / count;
-    const f = railway.frameAt(u);
+    const f = road.frameAt(u);
     const padDir = f.position
       .clone()
       .addScaledVector(f.side, BUILDING_OFFSET * 0.8)
+      .addScaledVector(f.forward, -0.5)
       .normalize();
     return { u, padDir };
   });
 }
 
-/** 0..1: how strongly to flatten ground near any station plaza. */
+/** 0..1: how strongly to flatten ground near any stop's plaza. */
 export function stationFlatten(pads: THREE.Vector3[]) {
   return (dir: THREE.Vector3) => {
     let best = -1;
@@ -64,40 +81,96 @@ function standAt(
   obj.matrix.decompose(obj.position, obj.quaternion, obj.scale);
 }
 
+/**
+ * Where along the road to stand something so that it is clear of what comes
+ * after it. Bends squeeze or stretch the verge, so this steps back from u
+ * until the two are the given distance apart on the ground.
+ */
+function standBefore(
+  road: Road,
+  u: number,
+  nextOffset: number,
+  offset: number,
+  distance: number,
+) {
+  const fn = road.frameAt(u);
+  const next = fn.position.clone().addScaledVector(fn.side, nextOffset);
+  const f = road.frameAt(u);
+  const gap = new THREE.Vector3();
+  let back = 0;
+  do {
+    back += 0.05;
+    road.frameAt(u - back / road.length, f);
+    gap.copy(next).sub(f.position).addScaledVector(f.side, -offset);
+  } while (gap.dot(fn.forward) < distance && back < 5);
+  return u - back / road.length;
+}
+
 export function buildStops(
-  railway: Railway,
+  road: Road,
   stations: Station[],
   layout: ReturnType<typeof layoutStops>,
 ): Stop[] {
   return stations.map((station, index) => {
     const { u, padDir } = layout[index];
-    const f = railway.frameAt(u);
     const group = new THREE.Group();
     group.userData.stop = index;
 
-    const platformDir = f.position
-      .clone()
-      .addScaledVector(f.side, PLATFORM_OFFSET)
-      .normalize();
-    const platform = createPlatform();
-    standAt(platform, platformDir, f.forward);
-    group.add(platform);
-
-    const buildingPos = f.position
-      .clone()
-      .addScaledVector(f.side, BUILDING_OFFSET);
     const building = createBuilding(station.building, station.color);
-    // Face the track: the model's front (+Z) points back across the rails.
-    standAt(building, buildingPos, f.side.clone().negate(), 0.08);
+    // The model's -X side is the one the shelter stands against.
+    const halfWidth = -new THREE.Box3().setFromObject(building).min.x;
+    const fb = road.frameAt(u);
+    const buildingPos = fb.position
+      .clone()
+      .addScaledVector(fb.side, BUILDING_OFFSET);
+    // Face the road: the model's front (+Z) points back across it.
+    standAt(building, buildingPos, fb.side.clone().negate(), 0.08);
     group.add(building);
+
+    const viewU = standBefore(
+      road,
+      u,
+      BUILDING_OFFSET,
+      SHELTER_OFFSET,
+      halfWidth + SHELTER_WIDTH / 2 + SHELTER_GAP,
+    );
+    const fs = road.frameAt(viewU);
+    const shelter = createShelter(station.color);
+    // Open toward the road.
+    standAt(
+      shelter,
+      fs.position.clone().addScaledVector(fs.side, SHELTER_OFFSET),
+      fs.side.clone().negate(),
+    );
+    group.add(shelter);
+
+    const flagU = standBefore(
+      road,
+      viewU,
+      SHELTER_OFFSET,
+      FLAG_OFFSET,
+      FLAG_FROM_SHELTER,
+    );
+    const ff = road.frameAt(flagU);
+    const flag = createStopFlag();
+    // Turned to face the bus as it pulls in.
+    standAt(
+      flag,
+      ff.position.clone().addScaledVector(ff.side, FLAG_OFFSET),
+      ff.forward.clone().multiplyScalar(-0.3).sub(ff.side),
+    );
+    group.add(flag);
 
     const up = buildingPos.clone().normalize();
     const anchor = up.clone().multiplyScalar(BED_RADIUS + 3.2);
-    const focus = f.position
-      .clone()
-      .addScaledVector(f.side, 1.3)
-      .addScaledVector(up, 0.8);
 
-    return { index, u, padDir, anchor, focus, group };
+    return {
+      index,
+      u: (flagU - BUS_FROM_FLAG / road.length + 1) % 1,
+      viewU,
+      padDir,
+      anchor,
+      group,
+    };
   });
 }
